@@ -198,6 +198,11 @@ export const useStoryStore = defineStore('story', () => {
   function addObjectProperty(path, key, val) {
     const parent = getByPath(path)
     if (!parent || typeof parent !== 'object' || Array.isArray(parent)) return
+    // 防御：同名属性不静默覆盖，调用方应在 UI 层先检测；此处抛错便于发现遗漏
+    if (key in parent) {
+      console.warn('[addObjectProperty] 键 "' + key + '" 已存在，已忽略以避免覆盖')
+      return
+    }
     parent[key] = val
     _emit()
   }

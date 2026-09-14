@@ -82,11 +82,15 @@ function createDialog(opts) {
         if (btn) btn.click()
       }
     }
-    document.addEventListener('keydown', onKeydown)
+    // 延迟到下一轮事件循环注册：避免「父级 Enter 事件仍在冒泡时」被本次刚注册的监听立刻触发，
+    // 导致弹窗（如重名提示）在打开瞬间就被自己的 Enter 关掉
+    const keydownTimer = setTimeout(() => document.addEventListener('keydown', onKeydown), 0)
 
     function close(val) {
       if (!visible.value) return
       visible.value = false
+      // 若弹窗在延迟注册前就被关闭，取消注册，避免监听残留
+      clearTimeout(keydownTimer)
       document.removeEventListener('keydown', onKeydown)
       setTimeout(() => {
         app.unmount()

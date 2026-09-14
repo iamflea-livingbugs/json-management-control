@@ -78,7 +78,7 @@
 import { ref, computed, nextTick } from 'vue'
 import { useStoryStore } from '../../../../stores/storyStore.js'
 import { getFieldLabel, loadEffectiveTemplates, resolveTemplateContext, saveTemplate } from '../../../../js/logic/logic-storyTypes.js'
-import { createDialog } from '../../../base/useDialog.js'
+import { createDialog, showAlert } from '../../../base/useDialog.js'
 
 const props = defineProps({
   keyName: { type: String, default: '' },
@@ -145,9 +145,12 @@ const summary = computed(() => {
 })
 
 // ---- 普通值更新 ----
+// 保持原有类型：数字字段输入数字串时转回 number，避免类型被悄悄改成字符串
 function updateValue(newVal) {
   const path = [...props.parentPath, props.keyName]
-  storyStore.setByPath(path, newVal)
+  const isNumber = typeLabel.value === 'num'
+  const finalVal = isNumber ? Number(newVal) : newVal
+  storyStore.setByPath(path, finalVal)
 }
 
 // ---- 跳转 ----
@@ -216,25 +219,35 @@ function startRename() {
 function finishRename() {
   const newKey = editValue.value.trim()
   const oldKey = props.keyName
-  if (newKey && newKey !== oldKey) {
-    const parent = storyStore.getByPath(props.parentPath)
-    if (parent && typeof parent === 'object' && oldKey in parent) {
-      // 仅当被重命名字段是当前路径的祖先段（fieldPath 为 currentPath 前缀）时才同步路径，
-      // 避免与当前路径同名的平级子字段被误替换
-      const fieldPath = [...props.parentPath, oldKey]
-      const isPrefix = fieldPath.every((s, i) => storyStore.currentPath[i] === s)
-      if (isPrefix) {
-        storyStore.currentPath = [
-          ...fieldPath.slice(0, -1),
-          newKey,
-          ...storyStore.currentPath.slice(fieldPath.length)
-        ]
-      }
-      parent[newKey] = parent[oldKey]
-      delete parent[oldKey]
-      storyStore.setByPath(props.parentPath, parent)
-    }
+  if (!newKey || newKey === oldKey) {
+    editingLabel.value = false
+    return
   }
+  const parent = storyStore.getByPath(props.parentPath)
+  if (!parent || typeof parent !== 'object' || !(oldKey in parent)) {
+    editingLabel.value = false
+    return
+  }
+  // 重名检测：目标名已存在则拒绝，避免静默覆盖
+  if (newKey in parent) {
+    showAlert('属性 "' + newKey + '" 已存在，请使用其他名称')
+    editingLabel.value = false
+    return
+  }
+  // 仅当被重命名字段是当前路径的祖先段（fieldPath 为 currentPath 前缀）时才同步路径，
+  // 避免与当前路径同名的平级子字段被误替换
+  const fieldPath = [...props.parentPath, oldKey]
+  const isPrefix = fieldPath.every((s, i) => storyStore.currentPath[i] === s)
+  if (isPrefix) {
+    storyStore.currentPath = [
+      ...fieldPath.slice(0, -1),
+      newKey,
+      ...storyStore.currentPath.slice(fieldPath.length)
+    ]
+  }
+  parent[newKey] = parent[oldKey]
+  delete parent[oldKey]
+  storyStore.setByPath(props.parentPath, parent)
   editingLabel.value = false
 }
 
