@@ -93,8 +93,8 @@ textarea {
     --sp-5: 24px;
 
     /* -- 结构尺寸（工具栏 / 面板头 / 状态栏 / 活动栏）-- */
-    --h-toolbar: 52px;
-    --h-panel-header: 40px;
+    --h-toolbar: 48px;
+    --h-panel-header: 36px;
     --h-statusbar: 26px;
     --w-activity: 60px;
 
@@ -104,18 +104,18 @@ textarea {
     --radius-lg: 10px;
     --radius: 6px;         /* 兼容旧规则 */
 
-    /* -- 主题色（设置面板会覆盖这些变量）-- */
-    --bg: #1a1a2e;
-    --bg-panel: #16213e;
-    --bg-input: #0f3460;
-    --border: #2a2a4a;
-    --text: #e0e0e0;
-    --text-dim: #888;
-    --accent: #e94560;
-    --accent-hover: #ff6b81;
-    --success: #4ecca3;
-    --create: #42c942;
-    --warn: #f0a500;
+    /* -- 主题色（设置面板会覆盖这些变量；默认=中性深色）-- */
+    --bg: #14171c;
+    --bg-panel: #191d23;
+    --bg-input: #11151a;
+    --border: #262b33;
+    --text: #d7dbe2;
+    --text-dim: #8b94a1;
+    --accent: #7d9be0;
+    --accent-hover: #93aeea;
+    --success: #5aa07a;
+    --create: #3d8f62;
+    --warn: #c9a227;
 
     /* -- 派生色：用主题色混合得到，切换主题时自动跟随 -- */
     --bg-raised: color-mix(in srgb, var(--bg-panel) 72%, var(--bg));
@@ -2457,6 +2457,18 @@ select:focus {
     max-width: 42vw;
 }
 
+/* 当前节点类型 / 体积（只读信息） */
+.status-node {
+    color: var(--text-dim);
+    max-width: 150px;
+}
+
+.status-size {
+    font-family: var(--font-mono);
+    color: var(--text-dim);
+    font-variant-numeric: tabular-nums;
+}
+
 .status-view {
     max-width: 140px;
 }
@@ -2604,8 +2616,12 @@ select:focus {
         display: none;
     }
 
+    .status-node {
+        max-width: 96px;
+    }
+
     .status-path {
-        max-width: 60vw;
+        max-width: 46vw;
     }
 
     .chapter-breadcrumb-text {
@@ -2621,6 +2637,11 @@ select:focus {
 @media (max-width: 620px) {
     .main-area {
         flex-direction: column;
+    }
+
+    .status-node,
+    .status-size {
+        display: none;
     }
 
     .activity-bar {

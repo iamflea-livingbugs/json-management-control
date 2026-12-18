@@ -140,9 +140,8 @@ async function addByTemplate() {
 }
 
 function updateRootValue(val) {
-  if (currentPath.value.length > 0) {
-    storyStore.setByPath([...currentPath.value], val)
-  }
+  // 空路径表示编辑整个 JSON 根节点（顶层原始值），setByPath 支持空路径直接写根
+  storyStore.setByPath([...currentPath.value], val)
 }
 
 // ---- 选项编辑器 ----

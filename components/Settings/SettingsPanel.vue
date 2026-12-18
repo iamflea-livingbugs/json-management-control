@@ -85,7 +85,7 @@ import { readConfig, writeConfig, readSchema, writeSchema } from '../../js/logic
 const emit = defineEmits(['layout-reset'])
 
 const themes = {
-  dark:   { label: '暗色默认', vars: { '--bg': '#1a1a2e', '--bg-panel': '#16213e', '--bg-input': '#0f3460', '--border': '#2a2a4a', '--text': '#e0e0e0', '--text-dim': '#888', '--accent': '#e94560', '--accent-hover': '#ff6b81', '--success': '#4ecca3', '--warn': '#f0a500' } },
+  dark:   { label: '中性深色', vars: { '--bg': '#14171c', '--bg-panel': '#191d23', '--bg-input': '#11151a', '--border': '#262b33', '--text': '#d7dbe2', '--text-dim': '#8b94a1', '--accent': '#7d9be0', '--accent-hover': '#93aeea', '--success': '#5aa07a', '--warn': '#c9a227' } },
   ocean:  { label: '深海蓝', vars: { '--bg': '#0d1b2a', '--bg-panel': '#1b2838', '--bg-input': '#1b3a4b', '--border': '#2a4a5a', '--text': '#d4e9f7', '--text-dim': '#7a9bb5', '--accent': '#4fc3f7', '--accent-hover': '#81d4fa', '--success': '#66bb6a', '--warn': '#ffa726' } },
   forest: { label: '森林绿', vars: { '--bg': '#1a2e1a', '--bg-panel': '#1e3820', '--bg-input': '#2a4a2e', '--border': '#2a4a30', '--text': '#d4e8d4', '--text-dim': '#7a9a7a', '--accent': '#66bb6a', '--accent-hover': '#81c784', '--success': '#4db6ac', '--warn': '#ffb74d' } },
   light:  { label: '浅色', vars: { '--bg': '#f5f5f5', '--bg-panel': '#ffffff', '--bg-input': '#e8e8e8', '--border': '#d0d0d0', '--text': '#222222', '--text-dim': '#888888', '--accent': '#e53935', '--accent-hover': '#c62828', '--success': '#43a047', '--warn': '#ef6c00' } }

@@ -25,7 +25,7 @@
           :class="{ active: activeTab === 'json' }"
           data-tab="json"
           @click="switchTab('json')"
-        >JSON</button>
+        >源码</button>
       </div>
       <button class="my-btn my-btn-sm panel-header-action" title="将当前数据保存为模板" @click="saveCurrentAsTemplate">💾 存为模板</button>
     </div>

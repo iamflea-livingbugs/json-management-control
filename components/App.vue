@@ -66,6 +66,10 @@
         <span class="status-item status-file" :title="curJsonName">{{ curJsonName }}</span>
         <span class="status-sep" aria-hidden="true"></span>
         <span class="status-item status-path" :title="'当前路径：' + statusPath">{{ statusPath }}</span>
+        <span class="status-sep" aria-hidden="true"></span>
+        <span class="status-item status-node" :title="'当前节点：' + statusType">{{ statusType }}</span>
+        <span class="status-sep" aria-hidden="true"></span>
+        <span class="status-item status-size" :title="'当前节点体积：' + statusSize">{{ statusSize }}</span>
       </div>
       <div class="status-group">
         <span class="status-item status-view">{{ sideTitle ? '侧栏 · ' + sideTitle : '侧栏已收起' }}</span>
@@ -115,6 +119,33 @@ const labelManagerOpen = ref(false)
 const statusPath = computed(() => {
   const p = store.currentPath || []
   return p.length === 0 ? '(root)' : p.join(' → ')
+})
+
+// 状态栏：当前节点类型与体积（只读展示，不参与数据逻辑）
+const statusNode = computed(() => {
+  const p = store.currentPath || []
+  return p.length ? store.getByPath(p) : store.curJson
+})
+const statusType = computed(() => {
+  const v = statusNode.value
+  if (v === null) return 'null'
+  if (Array.isArray(v)) return `数组 · ${v.length} 项`
+  if (typeof v === 'object') return `对象 · ${Object.keys(v).length} 项`
+  if (typeof v === 'string') return '字符串'
+  if (typeof v === 'number') return '数字'
+  if (typeof v === 'boolean') return '布尔'
+  return '空'
+})
+const statusSize = computed(() => {
+  let s
+  try {
+    s = JSON.stringify(statusNode.value)
+  } catch {
+    return '—'
+  }
+  if (s === undefined) s = String(statusNode.value)
+  const bytes = new TextEncoder().encode(s).length
+  return bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`
 })
 
 // ===== 工具栏：文件名 =====
