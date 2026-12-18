@@ -32,6 +32,9 @@ export const useStoryStore = defineStore('story', () => {
   const dataVersion = ref(0)
   const autoSaveStatus = ref(getStatus())
   const editorMeta = ref(loadEditorMeta())
+  // 撤销/重做可用状态（供工具栏按钮绑定）
+  const canUndo = ref(false)
+  const canRedo = ref(false)
 
   // 监听 auto-save 状态
   onStatusChange((status) => { autoSaveStatus.value = status })
@@ -45,34 +48,124 @@ export const useStoryStore = defineStore('story', () => {
     return () => { const i = _listeners.indexOf(fn); if (i >= 0) _listeners.splice(i, 1) }
   }
 
-  /** 触发变更通知 + 强制 Vue 响应式更新 */
-  function _emit() {
+  // ========== 撤销/重做历史 ==========
+  // 历史保存的是「数据状态快照」，只在数据真正变化时入栈。
+  // 自动保存只读数据、不触发 _emit，因此不会占用历史。
+  const HISTORY_LIMIT = 50
+  let _history = []      // 每个元素为某个完整数据状态的 JSON 字符串
+  let _historyIndex = -1 // 当前状态在 _history 中的下标
+
+  /** 序列化数据状态；undefined 单独标记，避免 JSON.stringify 返回 undefined */
+  function _serialize(value) {
+    const text = JSON.stringify(value)
+    return text === undefined ? 'undefined' : text
+  }
+
+  /** 深拷贝数据；与 _serialize 配套处理 undefined */
+  function _clone(value) {
+    const text = JSON.stringify(value)
+    return text === undefined ? undefined : JSON.parse(text)
+  }
+
+  function _syncHistoryFlags() {
+    canUndo.value = _historyIndex > 0
+    canRedo.value = _historyIndex >= 0 && _historyIndex < _history.length - 1
+  }
+
+  /** 打开/新建文档时重置历史，避免上一份文档混入当前文档的撤销栈 */
+  function _resetHistory() {
+    _history = [_serialize(curJson.value)]
+    _historyIndex = 0
+    _syncHistoryFlags()
+  }
+
+  /** 数据确实变化时才追加快照；相同状态不重复入栈（刷新、自动保存等空操作不会塞满历史） */
+  function _recordHistory() {
+    const snapshot = _serialize(curJson.value)
+    if (_historyIndex >= 0 && snapshot === _history[_historyIndex]) return
+    _history.splice(_historyIndex + 1) // 产生新编辑后丢弃 redo 分支
+    _history.push(snapshot)
+    if (_history.length > HISTORY_LIMIT) _history.shift()
+    _historyIndex = _history.length - 1
+    _syncHistoryFlags()
+  }
+
+  /** 撤销/重做后，把当前路径收敛到仍然存在的最近祖先，避免表单指向已删除节点 */
+  function _ensureValidPath() {
+    const path = currentPath.value || []
+    let cur = curJson.value
+    const valid = []
+    for (const seg of path) {
+      if (cur === null || cur === undefined) break
+      if (Array.isArray(cur)) {
+        const idx = parseInt(seg)
+        if (Number.isNaN(idx) || idx < 0 || idx >= cur.length) break
+        cur = cur[idx]
+        valid.push(seg)
+      } else if (typeof cur === 'object') {
+        if (!Object.prototype.hasOwnProperty.call(cur, seg)) break
+        cur = cur[seg]
+        valid.push(seg)
+      } else {
+        break
+      }
+    }
+    currentPath.value = valid
+    selectedId.value = valid.length === 2 && valid[0] === 'content' ? String(valid[1]) : null
+  }
+
+  function _restoreHistory() {
+    const raw = _history[_historyIndex]
+    curJson.value = raw === 'undefined' ? undefined : JSON.parse(raw)
+    _ensureValidPath()
+    _syncHistoryFlags()
     dataVersion.value++
-    // 创建新引用以触发 shallowRef 的响应式更新
-    curJson.value = JSON.parse(JSON.stringify(curJson.value))
     _listeners.forEach(fn => fn())
   }
 
-  /** 节点数据规范化：以模板默认值补齐缺失字段，字段类型保持纯值（字符串/数字/数组） */
-  function _normalizeNode(raw) {
-    const defaults = createNodeFromTemplate('content', '_')
-    delete defaults.id
-    const merged = { ...defaults, ...raw }
-    merged.options = (merged.options || []).map(opt => ({
-      text: opt.text || '',
-      next: opt.next || '', showif: opt.showif || {}, actions: opt.actions || []
-    }))
-    return merged
+  function undo() {
+    if (_historyIndex <= 0) return false
+    _historyIndex--
+    _restoreHistory()
+    return true
   }
+
+  function redo() {
+    if (_historyIndex < 0 || _historyIndex >= _history.length - 1) return false
+    _historyIndex++
+    _restoreHistory()
+    return true
+  }
+
+  /** 写回文件前调用：确保当前数据已保留为历史快照（已有相同快照时不重复入栈） */
+  function markSavePoint() {
+    _recordHistory()
+  }
+
+  /** 触发变更通知 + 强制 Vue 响应式更新 */
+  function _emit() {
+    _recordHistory()
+    dataVersion.value++
+    // 创建新引用以触发 shallowRef 的响应式更新
+    curJson.value = _clone(curJson.value)
+    _listeners.forEach(fn => fn())
+  }
+
+  // 初始化当前（默认空章节）状态的历史
+  _resetHistory()
 
   // ========== 数据加载 ==========
 
+  /**
+   * 导入/加载 JSON：只做解析与展示，保留原始结构。
+   * 不再补 meta/content，也不注入 speaker/headimage/voice 等 AVG 字段；
+   * 顶层数组、null、空对象、空字符串、字符串等合法 JSON 均可直接打开。
+   */
   function loadCurJson(json) {
     curJson.value = json
-    if (!curJson.value.meta) curJson.value.meta = { name: 'Untitled' }
-    curJson.value.content = (curJson.value.content || []).map(n => _normalizeNode(n))
     selectedId.value = null
     currentPath.value = []
+    _resetHistory()
     _emit()
   }
 
@@ -80,6 +173,7 @@ export const useStoryStore = defineStore('story', () => {
     curJson.value = json
     selectedId.value = null
     currentPath.value = []
+    _resetHistory()
     _emit()
   }
 
@@ -124,23 +218,57 @@ export const useStoryStore = defineStore('story', () => {
 
   // ========== 选项操作 ==========
 
-  function addOption(nodeId) { const node = getNode(nodeId); if (!node) return; node.options.push(createOption()); _emit() }
-  function updateOption(nodeId, optIndex, patch) { const node = getNode(nodeId); if (!node || !node.options[optIndex]) return; Object.assign(node.options[optIndex], patch); _emit() }
-  function deleteOption(nodeId, optIndex) { const node = getNode(nodeId); if (!node) return; node.options.splice(optIndex, 1); _emit() }
+  function addOption(nodeId) { const node = getNode(nodeId); if (!node) return; if (!Array.isArray(node.options)) node.options = []; node.options.push(createOption()); _emit() }
+  function updateOption(nodeId, optIndex, patch) { const node = getNode(nodeId); if (!node || !Array.isArray(node.options) || !node.options[optIndex]) return; Object.assign(node.options[optIndex], patch); _emit() }
+  function deleteOption(nodeId, optIndex) { const node = getNode(nodeId); if (!node || !Array.isArray(node.options)) return; node.options.splice(optIndex, 1); _emit() }
 
   // ========== 动作操作 ==========
 
-  function addAction(nodeId, optIndex) { const node = getNode(nodeId); if (!node || !node.options[optIndex]) return; node.options[optIndex].actions.push({ cmd: '', params: [] }); _emit() }
-  function updateActionCmd(nodeId, optIndex, actionIndex, cmd) { const node = getNode(nodeId); if (!node || !node.options[optIndex]) return; const act = node.options[optIndex].actions[actionIndex]; if (act) act.cmd = cmd; _emit() }
+  function addAction(nodeId, optIndex) { const node = getNode(nodeId); if (!node || !Array.isArray(node.options) || !node.options[optIndex]) return; if (!Array.isArray(node.options[optIndex].actions)) node.options[optIndex].actions = []; node.options[optIndex].actions.push({ cmd: '', params: [] }); _emit() }
+  function updateActionCmd(nodeId, optIndex, actionIndex, cmd) { const node = getNode(nodeId); if (!node || !Array.isArray(node.options) || !node.options[optIndex]) return; const act = (node.options[optIndex].actions || [])[actionIndex]; if (act) act.cmd = cmd; _emit() }
   function updateActionParams(nodeId, optIndex, actionIndex, paramsStr) {
-    const node = getNode(nodeId); if (!node || !node.options[optIndex]) return
-    const act = node.options[optIndex].actions[actionIndex]
+    const node = getNode(nodeId); if (!node || !Array.isArray(node.options) || !node.options[optIndex]) return
+    const act = (node.options[optIndex].actions || [])[actionIndex]
     if (act) { try { act.params = JSON.parse(paramsStr) } catch { act.params = paramsStr.split(',').map(s => s.trim().replace(/^["']|["']$/g, '')) } }
     _emit()
   }
-  function deleteAction(nodeId, optIndex, actionIndex) { const node = getNode(nodeId); if (!node || !node.options[optIndex]) return; node.options[optIndex].actions.splice(actionIndex, 1); _emit() }
+  function deleteAction(nodeId, optIndex, actionIndex) { const node = getNode(nodeId); if (!node || !Array.isArray(node.options) || !node.options[optIndex]) return; const actions = node.options[optIndex].actions; if (!Array.isArray(actions)) return; actions.splice(actionIndex, 1); _emit() }
 
   // ========== 数据导出 ==========
+
+  /** 原样导出：深拷贝当前数据，保留空字符串、null、空对象等原始字段 */
+  function toRawJSON() {
+    return _clone(curJson.value)
+  }
+
+  /**
+   * 列出「导出纯净版」会删除的字段路径，供保存前确认。
+   * 与 toCleanJSON 的清洗规则保持一致：空字符串 / null / undefined / 空对象。
+   */
+  function getCleanRemovals() {
+    const removed = []
+    const format = (path) => path.length ? path.join('.') : '(root)'
+    function walk(val, path) {
+      if (Array.isArray(val)) {
+        val.forEach((item, index) => walk(item, [...path, String(index)]))
+        return
+      }
+      if (val && typeof val === 'object') {
+        const keys = Object.keys(val)
+        if (keys.length === 0) { removed.push(format(path)); return }
+        for (const key of keys) {
+          const child = val[key]
+          const childPath = [...path, key]
+          if (child === '' || child === null || child === undefined) removed.push(format(childPath))
+          else walk(child, childPath)
+        }
+        return
+      }
+      if (val === '' || val === null || val === undefined) removed.push(format(path))
+    }
+    walk(curJson.value, [])
+    return removed
+  }
 
   function toCleanJSON() {
     function clean(obj) {
@@ -159,7 +287,12 @@ export const useStoryStore = defineStore('story', () => {
 
   // ========== 节点查找 ==========
 
-  function getNode(id) { return curJson.value.content.find(n => n.id === String(id)) }
+  function getNode(id) {
+    // 导入的 JSON 可能是数组/字符串/null，content 不一定是节点数组
+    const content = curJson.value?.content
+    if (!Array.isArray(content)) return undefined
+    return content.find(n => n && typeof n === 'object' && n.id === String(id))
+  }
 
   // ========== 路径导航 ==========
 
@@ -211,7 +344,9 @@ export const useStoryStore = defineStore('story', () => {
     const parent = getByPath(path)
     if (!parent || !Array.isArray(parent)) return
     const ctx = resolveTemplateContext([...path, '0'])
-    const tpl = createNodeFromTemplate(ctx)
+    // 新建对话节点时仍按 content 模板补齐 AVG 默认字段（导入时不再补）
+    const effectiveCtx = ctx === 'default' && path.length === 1 && path[0] === 'content' ? 'content' : ctx
+    const tpl = createNodeFromTemplate(effectiveCtx)
     delete tpl.id
     parent.push(tpl)
     currentPath.value = [...path, String(parent.length - 1)]
@@ -262,13 +397,16 @@ export const useStoryStore = defineStore('story', () => {
   return {
     // 状态
     curJson, currentPath, selectedId, dataVersion, autoSaveStatus, editorMeta,
+    canUndo, canRedo,
     // 方法
-    getByPath, getNode, getCurJsonName, toCleanJSON,
+    getByPath, getNode, getCurJsonName, toRawJSON, toCleanJSON, getCleanRemovals,
     loadCurJson, newCurJson, setCurJsonName,
     addNode, selectPath, setByPath, deleteAt,
     addObjectProperty, addArrayItem, duplicateEntry,
     addOption, updateOption, deleteOption,
     addAction, updateActionCmd, updateActionParams, deleteAction,
+    // 撤销/重做与保存快照
+    undo, redo, markSavePoint,
     // 内部方法（供非 Vue 文件调用）
     _emit, onChange
   }

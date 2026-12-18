@@ -4,10 +4,13 @@
       <div class="d-flex col-4">
         <div class="btn-group">
           <button id="btn-add-node" class="my-btn my-btn-create" @click="onCreate">＋ 新建 JSON</button>
+          <button id="btn-undo" class="my-btn" title="撤销 (Ctrl+Z)" :disabled="!store.canUndo" @click="store.undo()">↶</button>
+          <button id="btn-redo" class="my-btn" title="重做 (Ctrl+Shift+Z)" :disabled="!store.canRedo" @click="store.redo()">↷</button>
           <button id="btn-import" class="my-btn" title="打开本地 .json 文件（获得读写权限，Chrome/Edge）" @click="onImport">📥 导入 JSON</button>
           <button id="btn-save" class="my-btn my-btn-primary" title="覆盖保存到已打开的本地文件（需先导入）" @click="onSave">💾 保存</button>
           <button id="btn-save-as" class="my-btn" title="另存为本地文件（新位置）" @click="onSaveAs">另存为</button>
-          <button id="btn-export" class="my-btn" title="下载 JSON 副本（不影响原文件）" @click="onDownload">⬇️ 下载 JSON</button>
+          <button id="btn-export" class="my-btn" title="下载 JSON 副本（原样保存，不影响原文件）" @click="onDownload">⬇️ 下载 JSON</button>
+          <button id="btn-export-clean" class="my-btn" title="导出纯净版（删除空字符串/null/空对象，导出前会列出将删除的字段）" @click="onDownloadClean">🧹 纯净版</button>
         </div>
       </div>
       <div class="d-flex col-4 justify-content-center align-items-center">
@@ -59,12 +62,12 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useStoryStore } from '../stores/storyStore.js'
 import { createCurJson, createBlankCurJson } from '../js/logic/logic-storyTypes.js'
 import { exportJSON, importJSON } from '../js/logic/logic-storyIO.js'
 import { setFileName } from '../js/logic/logic-autoSave.js'
-import { showAlert } from './base/useDialog.js'
+import { showAlert, showConfirm } from './base/useDialog.js'
 import { showCreateDialog } from './base_reusable/useCreateDialog.js'
 import {
   openLocalJsonFile, saveLocalJsonFile, saveLocalJsonFileAs,
@@ -140,14 +143,15 @@ async function onImport() {
 }
 
 async function onSave() {
-  const clean = store.toCleanJSON()
   const handle = getCurrentFileHandle()
   if (!handle) {
     showAlert('当前未关联本地文件。请先「📥 导入 JSON」打开文件，或用「另存为」保存到新位置。')
     return
   }
   try {
-    await saveLocalJsonFile(handle, clean)
+    // 写回文件前保留当前数据快照，覆盖保存后仍可撤销回退
+    store.markSavePoint()
+    await saveLocalJsonFile(handle, store.toRawJSON())
     showAlert(`已保存到：${handle.name}`)
   } catch (err) {
     if (err?.name === 'AbortError') return // 用户取消
@@ -156,14 +160,15 @@ async function onSave() {
 }
 
 async function onSaveAs() {
-  const clean = store.toCleanJSON()
+  store.markSavePoint()
+  const data = store.toRawJSON()
   const name = store.getCurJsonName() + '.json'
   if (!isFileSystemAccessSupported()) {
-    exportJSON(clean, name)
+    exportJSON(data, name)
     return
   }
   try {
-    await saveLocalJsonFileAs(clean, name)
+    await saveLocalJsonFileAs(data, name)
     showAlert('已另存为本地文件。后续「💾 保存」将直接写回该文件。')
   } catch (err) {
     if (err?.name === 'AbortError') return // 用户取消
@@ -171,8 +176,28 @@ async function onSaveAs() {
   }
 }
 
+// 默认原样下载：保留空字符串、null、空对象等原始字段
 function onDownload() {
-  exportJSON(store.toCleanJSON(), store.getCurJsonName() + '.json')
+  exportJSON(store.toRawJSON(), store.getCurJsonName() + '.json')
+}
+
+// 显式「导出纯净版」：先列出将被删除的字段，用户确认后才导出
+async function onDownloadClean() {
+  const removals = store.getCleanRemovals()
+  if (removals.length > 0) {
+    const preview = removals.slice(0, 40).join('、')
+    const suffix = removals.length > 40 ? ` … 等共 ${removals.length} 项` : ''
+    const ok = await showConfirm(
+      `导出纯净版将删除 ${removals.length} 个字段（空字符串 / null / 空对象）：\n${preview}${suffix}\n\n确认导出？`
+    )
+    if (!ok) return
+  }
+  const clean = store.toCleanJSON()
+  if (clean === undefined) {
+    showAlert('当前数据在纯净版规则下会被完全清空（顶层为 null 或空字符串），已取消导出。')
+    return
+  }
+  exportJSON(clean, store.getCurJsonName() + '.clean.json')
 }
 
 // 打开本地文件后同步文件名（store / 自动保存）
@@ -205,4 +230,27 @@ function onViewChange(view) {
     activeView.value = view
   }
 }
+
+// ===== 撤销/重做快捷键 =====
+function isEditableTarget(el) {
+  if (!el || !el.tagName) return false
+  return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable
+}
+
+function onHistoryKeydown(e) {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return
+  const key = e.key.toLowerCase()
+  if (key !== 'z' && key !== 'y') return
+  // 输入框/文本域内保留浏览器原生文本撤销，避免与正在输入的文本冲突
+  if (isEditableTarget(e.target)) return
+  const isRedo = key === 'y' || (key === 'z' && e.shiftKey)
+  if (isRedo) {
+    if (store.redo()) e.preventDefault()
+  } else if (store.undo()) {
+    e.preventDefault()
+  }
+}
+
+onMounted(() => document.addEventListener('keydown', onHistoryKeydown))
+onBeforeUnmount(() => document.removeEventListener('keydown', onHistoryKeydown))
 </script>
