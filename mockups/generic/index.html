@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>通用 JSON 编辑器 · 布局三版</title>
+<link rel="stylesheet" href="./theme.css" />
+</head>
+<body class="g1">
+
+<div class="app">
+  <!-- ==================== G1 三栏 IDE ==================== -->
+  <section class="layout layout-g1">
+    <header class="bar">
+      <div class="group">
+        <button class="btn" data-act="new">＋ 新建</button>
+        <button class="btn icon" data-act="undo" title="撤销">↶</button>
+        <button class="btn icon" data-act="redo" title="重做" disabled>↷</button>
+        <span class="sep"></span>
+        <button class="btn" data-act="import">📥 导入</button>
+        <button class="btn primary" data-act="save">💾 保存</button>
+        <button class="btn" data-act="saveas">另存为</button>
+        <button class="btn" data-act="download">⬇️ 下载</button>
+        <button class="btn" data-act="clean">🧹 纯净版</button>
+      </div>
+      <div class="group" style="margin:0 auto">
+        <span class="note">文件名</span>
+        <input class="input" id="g1-name" style="width:170px" />
+      </div>
+      <div class="group">
+        <button class="btn" data-act="tpl">📋 模板</button>
+        <button class="btn" data-act="labels">🏷️ 标签</button>
+      </div>
+    </header>
+
+    <div class="cols">
+      <div class="col col-tree">
+        <div class="panel-head"><span class="title">结构</span><span class="right"><span class="badge" id="g1-count">—</span></span></div>
+        <div style="padding:6px 8px"><input class="input sm" id="g1-search" placeholder="🔍 搜索键 / 值 / null" style="width:100%" /></div>
+        <div class="tree" id="g1-tree"></div>
+      </div>
+
+      <div class="col col-main">
+        <div class="panel-head">
+          <div class="tabs">
+            <button class="tab on" data-tab="form" data-scope="g1">表单</button>
+            <button class="tab" data-tab="source" data-scope="g1">源码</button>
+          </div>
+          <span class="right"><span class="badge" id="g1-type">—</span></span>
+        </div>
+        <div class="editor" id="g1-editor"></div>
+      </div>
+
+      <div class="col col-prev" id="g1-prev">
+        <div class="panel-head">
+          <span class="title">JSON 预览</span>
+          <span class="right">
+            <button class="btn ghost sm" data-act="format">格式化</button>
+            <button class="btn ghost sm" data-collapse="g1">▶</button>
+          </span>
+        </div>
+        <div class="rail" data-collapse="g1">JSON 预览 · 已收起</div>
+        <div class="preview-body code" id="g1-prev-body"></div>
+      </div>
+    </div>
+
+    <footer class="status">
+      <span class="mono" id="g1-path">(root)</span>
+      <span class="sep"></span>
+      <span id="g1-stat">—</span>
+      <span class="right">
+        <span id="g1-auto" class="ok">● 已保存 14:22</span>
+        <span class="sep"></span>
+        <span class="static">静态稿 · 不会写入文件</span>
+      </span>
+    </footer>
+  </section>
+
+  <!-- ==================== G2 大纲 + 单节点卡片 ==================== -->
+  <section class="layout layout-g2">
+    <header class="bar">
+      <div class="group">
+        <div class="menu-wrap">
+          <button class="btn" data-menu="g2-file">文件 ▾</button>
+          <div class="menu" data-menu-panel="g2-file">
+            <button data-act="import">📥 导入 JSON</button>
+            <button data-act="save">💾 原样保存</button>
+            <button data-act="saveas">另存为…</button>
+            <button data-act="download">⬇️ 下载 JSON</button>
+            <span class="sep"></span>
+            <button data-act="clean">🧹 导出纯净版…</button>
+          </div>
+        </div>
+        <button class="btn icon" data-act="undo" title="撤销">↶</button>
+        <button class="btn icon" data-act="redo" title="重做" disabled>↷</button>
+        <span class="sep"></span>
+        <span class="fname" id="g2-name">config.json</span>
+      </div>
+      <div class="group" style="margin:0 auto;width:44%">
+        <input class="input" id="g2-jump" placeholder="粘贴路径跳转，例如 app.experimental.features.vectorSearch" style="width:100%" />
+      </div>
+      <div class="group">
+        <button class="btn" data-act="tpl">📋 模板</button>
+        <button class="btn" data-act="labels">🏷️ 标签</button>
+        <button class="btn ghost sm" data-collapse="g2">预览 ▶</button>
+      </div>
+    </header>
+
+    <div class="cols">
+      <div class="col col-tree">
+        <div class="panel-head"><span class="title">大纲</span><span class="right"><span class="badge" id="g2-count">—</span></span></div>
+        <div style="padding:6px 8px"><input class="input sm" id="g2-search" placeholder="🔍 搜索路径 / 键" style="width:100%" /></div>
+        <div class="tree" id="g2-tree"></div>
+      </div>
+
+      <div class="col col-main" style="display:flex;flex-direction:column">
+        <div class="crumbs" id="g2-crumbs"></div>
+        <div class="card">
+          <div class="card-head">
+            <span class="who" id="g2-card-title">(root)</span>
+            <span class="badge" id="g2-card-type">—</span>
+            <span class="right" style="margin-left:auto;display:flex;gap:4px">
+              <button class="tab on" data-tab="form" data-scope="g2">表单</button>
+              <button class="tab" data-tab="source" data-scope="g2">源码</button>
+              <button class="btn ghost sm" data-act="undo">↶</button>
+              <button class="btn ghost sm" data-act="redo" disabled>↷</button>
+            </span>
+          </div>
+          <div class="card-scroll"><div class="card-body" id="g2-body"></div></div>
+          <div class="card-foot">
+            <span id="g2-foot-meta">—</span>
+            <span style="margin-left:auto" id="g2-auto" class="ok">● 已保存 14:22</span>
+            <span class="static">静态稿</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="col col-prev" id="g2-prev">
+        <div class="panel-head">
+          <span class="title">JSON 预览</span>
+          <span class="right">
+            <button class="btn ghost sm" data-act="format">格式化</button>
+            <button class="btn ghost sm" data-collapse="g2">▶</button>
+          </span>
+        </div>
+        <div class="rail" data-collapse="g1">JSON 预览 · 已收起</div>
+        <div class="preview-body code" id="g2-prev-body"></div>
+      </div>
+    </div>
+
+    <footer class="status">
+      <span class="mono" id="g2-path">(root)</span>
+      <span class="sep"></span>
+      <span id="g2-stat">—</span>
+      <span class="right">
+        <span class="static">静态稿 · 不会写入文件</span>
+      </span>
+    </footer>
+  </section>
+
+  <!-- ==================== G3 树 + 同构数组表格 ==================== -->
+  <section class="layout layout-g3">
+    <header class="bar">
+      <div class="group">
+        <button class="btn" data-act="new">＋ 新建</button>
+        <button class="btn icon" data-act="undo" title="撤销">↶</button>
+        <button class="btn icon" data-act="redo" title="重做" disabled>↷</button>
+        <span class="sep"></span>
+        <button class="btn" data-act="import">📥 导入</button>
+        <button class="btn primary" data-act="save">💾 保存</button>
+        <div class="menu-wrap">
+          <button class="btn" data-menu="g3-more">更多 ▾</button>
+          <div class="menu" data-menu-panel="g3-more">
+            <button data-act="saveas">另存为…</button>
+            <button data-act="download">⬇️ 下载 JSON</button>
+            <button data-act="clean">🧹 导出纯净版…</button>
+          </div>
+        </div>
+      </div>
+      <div class="group" style="margin:0 auto">
+        <span class="note">文件名</span>
+        <input class="input" id="g3-name" style="width:170px" />
+      </div>
+      <div class="group">
+        <button class="btn" data-act="tpl">📋 模板</button>
+        <button class="btn" data-act="labels">🏷️ 标签</button>
+      </div>
+    </header>
+
+    <div class="cols">
+      <div class="col col-tree">
+        <div class="panel-head"><span class="title">结构</span><span class="right"><span class="badge" id="g3-count">—</span></span></div>
+        <div style="padding:6px 8px"><input class="input sm" id="g3-search" placeholder="🔍 搜索键 / 值" style="width:100%" /></div>
+        <div class="tree" id="g3-tree"></div>
+      </div>
+
+      <div class="col col-main">
+        <div class="panel-head">
+          <div class="seg" id="g3-seg">
+            <button data-mode="auto" class="on">自动</button>
+            <button data-mode="table">表格</button>
+            <button data-mode="form">表单</button>
+            <button data-mode="source">源码</button>
+          </div>
+          <span class="right">
+            <span class="badge" id="g3-type">—</span>
+            <button class="btn ghost sm" data-act="format">格式化</button>
+          </span>
+        </div>
+        <div class="editor" id="g3-editor"></div>
+      </div>
+
+      <div class="col col-prev collapsed" id="g3-prev">
+        <div class="panel-head">
+          <span class="title">JSON 预览</span>
+          <span class="right">
+            <button class="btn ghost sm" data-act="format">格式化</button>
+            <button class="btn ghost sm" data-collapse="g3">▶</button>
+          </span>
+        </div>
+        <div class="rail" data-collapse="g3">JSON 预览 · 已收起</div>
+        <div class="preview-body code" id="g3-prev-body"></div>
+      </div>
+    </div>
+
+    <footer class="status">
+      <span class="mono" id="g3-path">(root)</span>
+      <span class="sep"></span>
+      <span id="g3-stat">—</span>
+      <span class="right">
+        <span id="g3-auto" class="ok">● 已保存 14:22</span>
+        <span class="sep"></span>
+        <span class="static">静态稿 · 不会写入文件</span>
+      </span>
+    </footer>
+  </section>
+</div>
+
+<!-- 纯净版导出确认（静态） -->
+<div class="mask" id="mask">
+  <div class="dialog">
+    <h3>导出纯净版 · 将删除以下字段</h3>
+    <div class="body" id="clean-body"></div>
+    <div class="foot">
+      <button class="btn" id="clean-cancel">取消</button>
+      <button class="btn primary" id="clean-ok">确认导出（静态）</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- 稿子切换（?shot=1 隐藏） -->
+<div class="chrome">
+  <span>布局</span>
+  <a href="?layout=g1" data-l="g1">G1 三栏 IDE</a>
+  <a href="?layout=g2" data-l="g2">G2 单节点卡片</a>
+  <a href="?layout=g3" data-l="g3">G3 数组表格</a>
+  <span>&nbsp;|&nbsp;</span>
+  <span>样例</span>
+  <a href="?layout=g1&sample=config" data-s="config">深层对象</a>
+  <a href="?layout=g1&sample=users" data-s="users">顶层同构数组</a>
+  <a href="?layout=g1&sample=mixed" data-s="mixed">混合数组</a>
+  <a href="?layout=g1&sample=edge" data-s="edge">空值</a>
+  <a href="?layout=g1&sample=primitive" data-s="primitive">顶层原始值</a>
+  <span>&nbsp;|&nbsp;</span>
+  <a href="./tables.html">功能矩阵 / 成本</a>
+</div>
+
+<script src="./data.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>
