@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>任务成本对照 · 三版布局</title>
+<link rel="stylesheet" href="./theme.css" />
+<style>
+  html, body { overflow: auto; }
+  body { background: var(--bg); }
+  .cost-page { max-width: 1180px; margin: 0 auto; padding: 28px 24px 60px; }
+  .cost-page h1 { margin: 0 0 6px; font-size: 20px; font-weight: 600; letter-spacing: .01em; }
+  .cost-page .sub { margin: 0 0 22px; color: var(--text-dim); font-size: 12.5px; line-height: 1.7; }
+  .cost-page .sub a { color: var(--accent); text-decoration: none; }
+  table.cost { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.cost th, table.cost td {
+    border: 1px solid var(--border);
+    padding: 10px 12px;
+    text-align: left;
+    vertical-align: top;
+    line-height: 1.6;
+  }
+  table.cost th { background: #171b21; font-weight: 600; font-size: 12px; color: var(--text-dim); white-space: nowrap; }
+  table.cost td.task { width: 24%; color: var(--text); font-weight: 500; }
+  table.cost td.task small { display: block; margin-top: 3px; color: var(--text-faint); font-weight: 400; font-size: 11px; }
+  table.cost .steps { font-family: var(--mono); font-size: 13px; color: #b9cbef; white-space: nowrap; }
+  table.cost .steps small { display: block; margin-top: 4px; font-family: var(--font); font-size: 11px; color: var(--text-faint); white-space: normal; }
+  table.cost tr.bad td { background: rgba(201, 162, 39, 0.06); }
+  table.cost .win { color: var(--ok); }
+  .foot-note { margin-top: 18px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 6px; color: var(--text-dim); font-size: 12px; line-height: 1.75; background: var(--bg-panel); }
+  .foot-note b { color: var(--text); }
+  .legend { margin-left: 12px; color: var(--text-faint); font-size: 11px; }
+</style>
+</head>
+<body>
+<div class="cost-page">
+  <h1>任务成本对照（估算）</h1>
+  <p class="sub">
+    同一份 30 条台词数据，按三版稿子的交互路径估算"从当前状态到完成"的最少操作步数；
+    一步 = 一次点击 / 一次按键 / 一次输入提交（滚动不算步）。<b>均为估算</b>，不含思考与核对时间。
+    <a href="./index.html?layout=table">← 回到 L1</a> ·
+    <a href="./index.html?layout=doc">L2</a> ·
+    <a href="./index.html?layout=focus">L3</a>
+  </p>
+
+  <table class="cost">
+    <thead>
+      <tr>
+        <th>任务</th>
+        <th>L1 表格优先</th>
+        <th>L2 文档流</th>
+        <th>L3 单栏专注</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="task">改第 12 条台词<small>已知序号，只看不改结构</small></td>
+        <td><span class="steps">3 步</span><small>表内滚到 12 行 → 双击 text.zh 格 → 输入</small></td>
+        <td><span class="steps">4 步</span><small>大纲点第二场 → 滚到 12 → 点该行 → 改</small></td>
+        <td><span class="steps">4 步</span><small>Ctrl+K → 输关键字 → Enter → 改</small></td>
+      </tr>
+      <tr>
+        <td class="task">找出所有缺 en 翻译的行<small>审计：要看到全量，不能漏</small></td>
+        <td><span class="steps win">1 步</span><small>点「缺 en 翻译 6」筛选，表内直接扫</small></td>
+        <td><span class="steps">2 步</span><small>点「只看缺译」→ 连续滚动核对（场景被折叠）</small></td>
+        <td><span class="steps">3 步起，易漏</span><small>无筛选视图，只能开面板逐条看或退回 L1/L2</small></td>
+      </tr>
+      <tr class="bad">
+        <td class="task">给某角色所有台词批量加 voice<small>同一角色约 9 条，需要批量</small></td>
+        <td><span class="steps">≈2 步/条 × 9</span><small>搜索角色名过滤 → 逐行填 voice（三版都没有多选）</small></td>
+        <td><span class="steps">≈3 步/条 × 9</span><small>滚到每行 → 点 voice 位 → 输入（行内字段更小）</small></td>
+        <td><span class="steps">≈4 步/条 × 9</span><small>逐条跳转再改，最不适合</small></td>
+      </tr>
+      <tr>
+        <td class="task">从头读 30 条并改 3 处<small>读改一体，要求不丢上下文</small></td>
+        <td><span class="steps">≈33 步</span><small>30 行扫视 + 3 次改；列多，长台词要横向读</small></td>
+        <td><span class="steps win">≈7 步</span><small>连续滚动 + 3 次就地改，上下文不断</small></td>
+        <td><span class="steps">≈33 步</span><small>每次一条，30 次按键 + 3 次改；不易跳行但整体慢</small></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="foot-note">
+    <b>结论：</b>三版不是互相替代，而是覆盖不同阶段。
+    L1 赢在"审计 + 定位"（筛选、列对齐、缺字段一眼可见），但读长台词和改稿体验差；
+    L2 赢在"通读 + 就地改"，几乎不需要定位动作，但缺全局审计视图；
+    L3 赢在"单条精修 + 键盘跳转"，一旦需要横向比较或批量处理就要退回另外两版。
+    现实产品大概率是 <b>L2 作为默认编辑面 + L1 作为审计视图（Tab 或侧栏切换）+ L3 作为可选专注模式</b>。
+    <span class="legend">另：三版都没有多选批量赋值，"给某角色所有台词批量加 voice"在任一版都不达标，需要补多选或批量命令。</span>
+  </div>
+</div>
+</body>
+</html>

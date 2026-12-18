@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>布局方向稿 · 雨夜车站</title>
+<link rel="stylesheet" href="./theme.css" />
+</head>
+<body class="layout-table">
+
+<!-- 布局切换（?shot=1 隐藏） -->
+<div class="switcher">
+  <span>布局</span>
+  <a href="?layout=table" data-l="table">L1 表格优先</a>
+  <a href="?layout=doc" data-l="doc">L2 文档流</a>
+  <a href="?layout=focus" data-l="focus">L3 单栏专注</a>
+  <a href="./cost.html" class="cost">成本对照</a>
+</div>
+
+<div class="note">
+  <b>静态布局稿</b>
+  共 30 条台词 / 3 场，三版共用同一份数据与同一套深色中性主题；点击、筛选、命令面板、行内输入都是可点的模拟，不会写入任何文件。
+</div>
+
+<!-- ============================ L1 表格优先 ============================ -->
+<section id="l1" class="layout">
+  <header class="bar">
+    <span class="file">雨夜车站.json</span>
+    <span class="dim">30 条台词 · 3 场</span>
+    <span class="spacer"></span>
+    <input class="input" id="l1Search" placeholder="搜索台词 / 角色 / id" style="width:230px" />
+    <button class="btn" id="colBtn">列 ▾</button>
+  </header>
+
+  <div class="filters">
+    <button class="chip on" data-filter="all">全部 <span class="n" data-count="all">30</span></button>
+    <button class="chip" data-filter="no-en"><span class="dot"></span>缺 en 翻译 <span class="n" data-count="en">6</span></button>
+    <button class="chip" data-filter="no-voice"><span class="dot"></span>缺 voice <span class="n" data-count="voice">7</span></button>
+    <span class="hint">点行选中 · 单元格可直接输入（不会保存）</span>
+  </div>
+
+  <div class="table-wrap">
+    <table class="grid">
+      <colgroup>
+        <col class="c-no" /><col class="c-id" /><col class="c-speaker" /><col class="c-head" />
+        <col class="c-voice" /><col class="c-zh" /><col class="c-en" />
+      </colgroup>
+      <thead>
+        <tr>
+          <th class="c-no">#</th>
+          <th class="c-id">id</th>
+          <th class="c-speaker">speaker</th>
+          <th class="c-head">headimage</th>
+          <th class="c-voice">voice</th>
+          <th class="c-zh">text.zh</th>
+          <th class="c-en">text.en</th>
+        </tr>
+      </thead>
+      <tbody id="l1Body"></tbody>
+    </table>
+  </div>
+
+  <div class="json-strip">
+    <b>JSON 预览</b>
+    <span>已收起 —— 表格已占满宽度，需要时再展开</span>
+    <button class="btn ghost">展开 ▸</button>
+  </div>
+
+  <footer class="status">
+    <span class="mono" id="l1Stat">30 条 · 缺 en 6 · 缺 voice 7</span>
+    <span class="sep"></span>
+    <span>已选 <b id="l1Sel">—</b></span>
+    <span class="right"><span class="badge-static">静态稿 · 输入不会保存</span></span>
+  </footer>
+
+  <div class="colpop" id="colPop">
+    <label><input type="checkbox" data-col="id" checked /> id</label>
+    <label><input type="checkbox" data-col="speaker" checked /> speaker</label>
+    <label><input type="checkbox" data-col="head" checked /> headimage</label>
+    <label><input type="checkbox" data-col="voice" checked /> voice</label>
+  </div>
+</section>
+
+<!-- ============================ L2 文档流 ============================ -->
+<section id="l2" class="layout">
+  <header class="bar">
+    <span class="file">雨夜车站.json</span>
+    <span class="dim">文档流 · 读改一体</span>
+    <span class="spacer"></span>
+    <input class="input" id="l2Search" placeholder="搜索台词…" style="width:200px" />
+    <button class="chip" id="l2Miss"><span class="dot"></span>只看缺译 <span class="n" data-count="en">6</span></button>
+  </header>
+
+  <div class="doc-wrap">
+    <aside class="outline" id="l2Outline"></aside>
+    <main class="doc" id="l2Doc"></main>
+  </div>
+
+  <div class="json-strip">
+    <b>JSON 预览</b>
+    <span>已收起 —— 读稿时不和正文抢宽度</span>
+    <button class="btn ghost">展开 ▸</button>
+  </div>
+
+  <footer class="status">
+    <span class="mono" id="l2Stat">30 条 · 3 场</span>
+    <span class="sep"></span>
+    <span>已编辑 <b id="l2Dirty">0</b> 处（未保存）</span>
+    <span class="right"><span class="badge-static">静态稿 · 输入不会保存</span></span>
+  </footer>
+</section>
+
+<!-- ======================= L3 单栏专注 + 命令面板 ======================= -->
+<section id="l3" class="layout">
+  <div class="focus-top">
+    <span class="crumb" id="f3Crumb"></span>
+    <div class="mode" id="f3Mode">
+      <button data-mode="line" class="on">单行</button>
+      <button data-mode="chapter">整章</button>
+    </div>
+    <span class="prog" id="f3Prog"></span>
+    <button class="btn ghost" id="f3PaletteBtn" style="margin-left:auto">⌘K 命令面板</button>
+  </div>
+
+  <div class="focus-body" id="f3Body"></div>
+
+  <div class="focus-foot">
+    <span>← → 切换</span>
+    <span class="kbd">Ctrl</span><span class="kbd">K</span>
+    <div class="bar-progress"><i id="f3Bar" style="width:0"></i></div>
+    <span class="mono" id="f3FootInfo"></span>
+  </div>
+</section>
+
+<!-- ============================ 命令面板 ============================ -->
+<div class="palette" id="palette">
+  <div class="pal-box">
+    <input class="pal-input" id="palInput" placeholder="搜索台词、角色或 id —— ↑↓ 选择，Enter 跳转，Esc 关闭" />
+    <ul class="pal-list" id="palList"></ul>
+    <div class="pal-foot"><span>Ctrl+K 打开 / 关闭</span><span>Enter 跳转</span><span>静态模拟</span></div>
+  </div>
+</div>
+
+<script src="./data.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>
