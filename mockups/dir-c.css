@@ -1,0 +1,210 @@
+/* ==========================================================
+   C 高对比现代派
+   明确色块分区 / 粗描边 / 强对比强调色 / 高辨识度
+   ========================================================== */
+
+html.dir-c {
+  --font: "PingFang SC", "Helvetica Neue", Arial, "Microsoft YaHei", system-ui, sans-serif;
+  --font-head: var(--font);
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Consolas, "Liberation Mono", monospace;
+
+  --bg: #e9e6df;
+  --bg-panel: #ffffff;
+  --bg-chrome: #1b1d22;
+  --bg-head: #ffffff;
+  --bg-status: #1b1d22;
+  --border: #cdc8bc;
+  --border-soft: #e2ded4;
+  --border-strong: #1b1d22;
+  --border-w: 2px;
+
+  --text: #1b1d22;
+  --text-dim: #5c5a55;
+  --text-faint: #8e8b83;
+
+  --accent: #d9552f;
+  --accent-hover: #bf4523;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(217, 85, 47, 0.14);
+  --create: #2f7d4f;
+  --create-hover: #276941;
+  --create-ink: #ffffff;
+  --create-ink-soft: #47a86c;
+
+  --hover: rgba(27, 29, 34, 0.06);
+  --selected: rgba(217, 85, 47, 0.16);
+  --key-ink: #1b1d22;
+  --num-ink: #6a655c;
+
+  --btn-bg: #ffffff;
+  --btn-bg-hover: #f1eee6;
+  --btn-ink: #1b1d22;
+  --input-bg: #ffffff;
+
+  --radius: 2px;
+  --lh: 1.55;
+
+  --h-toolbar: 54px;
+  --h-head: 38px;
+  --h-status: 26px;
+  --h-btn: 30px;
+  --h-tab: 30px;
+  --w-activity: 58px;
+  --w-side: 300px;
+  --w-right: 392px;
+
+  --fs-body: 13px;
+  --fs-sm: 12.5px;
+  --fs-xs: 11.5px;
+  --fs-xxs: 10.5px;
+  --fs-title: 17px;
+  --fs-code: 11.5px;
+  --code-lh: 1.6;
+
+  --row: 28px;
+  --field-gap: 3px;
+  --gap: 8px;
+  --gap-toolbar: 10px;
+  --gap-tab: 0px;
+  --gap-block: 14px;
+  --indent: 14px;
+  --label-w: 96px;
+  --avatar: 28px;
+  --sep-h: 18px;
+  --pair-gap: 0px;
+
+  --pad-toolbar: 0 14px;
+  --pad-head: 0 12px;
+  --pad-head-r: 10px;
+  --pad-tabs: 0px;
+  --pad-editor: 14px 18px 20px;
+  --pad-btn: 11px;
+  --pad-btn-sm: 8px;
+  --pad-input: 9px;
+  --pad-search: 8px;
+  --pad-tree: 5px;
+  --pad-row: 10px;
+  --pad-code: 12px 14px;
+  --pad-status: 0 12px;
+  --pad-head-b: 10px;
+  --act-pad: 6px 2px;
+  --act-icon: 16px;
+
+  --head-weight: 700;
+  --head-tracking: 0.04em;
+  --title-weight: 700;
+  --title-tracking: 0;
+
+  --tab-active-bg: #d9552f;
+  --tab-active-border: #d9552f;
+  --tab-active-ink: #ffffff;
+  --tab-active-weight: 700;
+  --accent-bar-w: 3px;
+
+  --badge-border: transparent;
+  --str-ink: #ffffff;
+  --str-bg: #2f7d4f;
+  --obj-ink: #ffffff;
+  --obj-bg: #a8762c;
+  --arr-ink: #ffffff;
+  --arr-bg: #2f5f9e;
+
+  --code-bg: #fbfaf7;
+  --code-ink: #24262b;
+  --code-key: #b0431f;
+  --code-str: #2f6b45;
+  --code-num: #8a5a12;
+  --code-bool: #6b3f96;
+}
+
+/* 色块分区：深色工具栏 / 深色活动栏 / 深色 Tab 条 / 白色面板 / 深色状态栏 */
+html.dir-c .toolbar {
+  color: #f4f2ee;
+  border-bottom: 2px solid #d9552f;
+}
+html.dir-c .toolbar label { color: rgba(255, 255, 255, 0.62); }
+html.dir-c .toolbar .input {
+  background: #101216;
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #f4f2ee;
+}
+html.dir-c .toolbar .btn {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.30);
+  color: #f4f2ee;
+}
+html.dir-c .toolbar .btn:hover { background: rgba(255, 255, 255, 0.14); border-color: #fff; }
+html.dir-c .toolbar .btn-primary,
+html.dir-c .toolbar .btn-primary:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+html.dir-c .toolbar .btn-create,
+html.dir-c .toolbar .btn-create:hover { background: var(--create); border-color: var(--create); color: #fff; }
+html.dir-c .toolbar .btn-cluster { padding: 0; width: var(--h-btn); }
+html.dir-c .tb-sep { background: rgba(255, 255, 255, 0.22); }
+
+html.dir-c .activity { border-right: 2px solid #1b1d22; }
+html.dir-c .act { color: rgba(255, 255, 255, 0.58); border-color: transparent; }
+html.dir-c .act.active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+html.dir-c .act.active::before { display: none; }
+
+html.dir-c .head-tabs {
+  background: #1b1d22;
+  border-bottom: 2px solid #1b1d22;
+  padding: 0;
+}
+html.dir-c .head-tabs .tab {
+  height: 100%;
+  border-radius: 0;
+  border: none;
+  padding: 0 18px;
+  color: rgba(255, 255, 255, 0.66);
+}
+html.dir-c .head-tabs .tab:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+html.dir-c #t-form:checked ~ .panel-head .tab[for="t-form"],
+html.dir-c #t-chapter:checked ~ .panel-head .tab[for="t-chapter"],
+html.dir-c #t-json:checked ~ .panel-head .tab[for="t-json"] {
+  background: var(--accent);
+  color: #fff;
+}
+html.dir-c .head-action { margin-right: 10px; }
+
+html.dir-c .panel-title { text-transform: none; }
+html.dir-c .side .panel-head,
+html.dir-c .right .panel-head { border-bottom: 2px solid var(--border-strong); }
+
+html.dir-c .badge { font-weight: 700; letter-spacing: 0.04em; }
+/* 输入框保留 2px 厚度，但颜色比结构线浅一档，避免整屏全是黑框 */
+html.dir-c .field .input,
+html.dir-c .addbar .input,
+html.dir-c .ctable .input,
+html.dir-c .search .input { border-color: #a9a396; }
+html.dir-c .field .input:focus,
+html.dir-c .ctable .input:focus,
+html.dir-c .search .input:focus { border-color: var(--accent); }
+html.dir-c .field > label { font-family: var(--font); font-weight: 600; color: var(--text); }
+html.dir-c .editor-head h1 { text-transform: none; }
+html.dir-c .editor-head { border-bottom: 2px solid var(--border-strong); }
+html.dir-c .tree .selected { box-shadow: inset 3px 0 0 var(--accent); }
+html.dir-c .status {
+  color: rgba(255, 255, 255, 0.62);
+  border-top: 2px solid var(--accent);
+}
+html.dir-c .status .st-file { color: #fff; }
+html.dir-c .status .st-sep { background: rgba(255, 255, 255, 0.22); }
+html.dir-c .status .st-save { color: #7fd39a; }
+html.dir-c .mirror { border-left: 2px solid var(--border); }
+
+@media (max-width: 900px) {
+  html.dir-c {
+    --w-side: 206px;
+    --w-right: 244px;
+    --w-activity: 50px;
+    --indent: 11px;
+    --label-w: 74px;
+    --pad-editor: 10px 12px 16px;
+  }
+  html.dir-c .head-tabs .tab { padding: 0 12px; }
+}

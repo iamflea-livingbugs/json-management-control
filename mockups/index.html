@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dir-a">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>视觉方向稿 · JSON 剧情编辑器</title>
+<link rel="stylesheet" href="./base.css" />
+<link rel="stylesheet" href="./dir-a.css" />
+<link rel="stylesheet" href="./dir-b.css" />
+<link rel="stylesheet" href="./dir-c.css" />
+</head>
+<body>
+<!-- 方向切换（截图时加 ?shot=1 隐藏） -->
+<div class="switcher" id="switcher">
+  <span class="switcher-title">视觉方向</span>
+  <a href="?dir=A" data-dir="A">A 深色工作台</a>
+  <a href="?dir=B" data-dir="B">B 浅色纸感</a>
+  <a href="?dir=C" data-dir="C">C 高对比</a>
+</div>
+
+<!-- 每个方向一段取舍说明，仅切换页显示 -->
+<div class="note note-a">
+  <b>A 深色专业工作台</b>
+  适合每天连续编辑几小时的写手/程序向用户：24px 行高、1px 冷灰分隔、等宽数字让 id 与计数可扫描。
+  代价是长时间盯屏的明度疲劳更靠主题而不是排版缓解，新用户第一眼会觉得"没什么设计"。
+</div>
+<div class="note note-b">
+  <b>B 浅色纸感编辑台</b>
+  适合把 JSON 当剧本改的策划与编剧：米白底、宋体标题、宽留白，阅读长台词更接近纸质稿。
+  代价是同样屏宽下能看到的字段更少，密集比对 id/voice 时不如深色紧凑版高效。
+</div>
+<div class="note note-c">
+  <b>C 高对比现代派</b>
+  适合演示、评审和偶尔使用者：粗描边与色块把头/工具/Tab 分区一眼分清，误点概率低。
+  代价是视觉噪声大，长时间高频操作会累；重度用户通常会嫌它"太重"。
+</div>
+
+<div class="app">
+  <!-- ============ 顶部工具栏 ============ -->
+  <header class="toolbar">
+    <div class="tb-group tb-actions">
+      <button class="btn btn-create">＋ 新建 JSON</button>
+      <div class="btn-pair">
+        <button class="btn btn-cluster" title="撤销">↶</button>
+        <button class="btn btn-cluster" title="重做" disabled>↷</button>
+      </div>
+      <span class="tb-sep"></span>
+      <button class="btn">📥 导入 JSON</button>
+      <button class="btn btn-primary">💾 保存</button>
+      <button class="btn">另存为</button>
+      <button class="btn">⬇️ 下载 JSON</button>
+      <button class="btn">🧹 纯净版</button>
+    </div>
+    <div class="tb-group tb-file">
+      <label for="fname">文件名</label>
+      <input id="fname" class="input" value="雨夜车站" />
+    </div>
+    <div class="tb-group tb-tools">
+      <button class="btn">📋 编辑模板</button>
+      <button class="btn">🏷️ 标签</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <!-- ============ 活动栏 ============ -->
+    <nav class="activity">
+      <button class="act active"><i>📂</i><span>大纲</span></button>
+      <button class="act"><i>📊</i><span>统计</span></button>
+      <button class="act"><i>⚙️</i><span>设置</span></button>
+    </nav>
+
+    <!-- ============ 大纲侧栏 ============ -->
+    <aside class="side">
+      <div class="panel-head">
+        <span class="panel-title">大纲</span>
+        <button class="icon-btn">◀</button>
+      </div>
+      <div class="search">
+        <input class="input input-sm" placeholder="🔍 搜索节点..." />
+      </div>
+      <div class="tree">
+        <div class="row lvl0"><span class="caret">▾</span><span class="key">(root)</span><span class="sum">{3 个属性}</span></div>
+        <div class="row lvl1"><span class="caret">▾</span><span class="key">meta</span><span class="sum">{3 个属性}</span></div>
+        <div class="row lvl2"><span class="dot">·</span><span class="key">title</span><span class="sum">"雨夜车站"</span></div>
+        <div class="row lvl2"><span class="dot">·</span><span class="key">chapter</span><span class="sum">3</span></div>
+        <div class="row lvl2"><span class="dot">·</span><span class="key">author</span><span class="sum">"老陈"</span></div>
+        <div class="row lvl1"><span class="caret">▾</span><span class="key">content</span><span class="sum">[5 项]</span></div>
+        <div class="row lvl2"><span class="caret">▸</span><span class="idx">[0]</span><span class="sum">旁白 · 雨点砸在铁皮雨棚上…</span></div>
+        <div class="row lvl2 selected"><span class="caret">▸</span><span class="idx">[1]</span><span class="sum">林知夏 · 末班车……已经走了四十分钟了吧？</span></div>
+        <div class="row lvl2"><span class="caret">▸</span><span class="idx">[2]</span><span class="sum">老周 · 别等了。这种天…</span></div>
+        <div class="row lvl2 dim"><span class="caret">▸</span><span class="idx">[3]</span><span class="sum">null</span></div>
+        <div class="row lvl2"><span class="caret">▸</span><span class="idx">[4]</span><span class="sum">林知夏 · ……那就走。</span></div>
+        <div class="row lvl1"><span class="caret">▸</span><span class="key">flags</span><span class="sum">{4 个属性}</span></div>
+      </div>
+    </aside>
+
+    <!-- ============ 中间编辑区 ============ -->
+    <section class="center">
+      <input type="radio" name="tab" id="t-form" class="tab-radio" checked />
+      <input type="radio" name="tab" id="t-chapter" class="tab-radio" />
+      <input type="radio" name="tab" id="t-json" class="tab-radio" />
+
+      <div class="panel-head head-tabs">
+        <div class="tabs">
+          <label for="t-form" class="tab">表单</label>
+          <label for="t-chapter" class="tab">章节</label>
+          <label for="t-json" class="tab">JSON</label>
+        </div>
+        <button class="btn btn-sm head-action">💾 存为模板</button>
+      </div>
+
+      <div class="editor">
+        <!-- 表单视图 -->
+        <div class="view view-form">
+          <div class="editor-head">
+            <h1>content → [1]</h1>
+            <span class="meta">对象 · 6 项</span>
+          </div>
+          <div class="fields">
+            <div class="field">
+              <label>id</label>
+              <span class="badge t-str">str</span>
+              <input class="input" value="n_0042" />
+              <div class="f-actions"><button class="icon-btn">💾</button><button class="icon-btn">🗑</button></div>
+            </div>
+            <div class="field">
+              <label>speaker</label>
+              <span class="badge t-str">str</span>
+              <input class="input" value="林知夏" />
+              <div class="f-actions"><button class="icon-btn">💾</button><button class="icon-btn">🗑</button></div>
+            </div>
+            <div class="field">
+              <label>headimage</label>
+              <span class="badge t-str">str</span>
+              <input class="input" value="lin_serious.png" />
+              <div class="f-actions"><button class="icon-btn">💾</button><button class="icon-btn">🗑</button></div>
+            </div>
+            <div class="field">
+              <label>voice</label>
+              <span class="badge t-str">str</span>
+              <input class="input" value="lin_0042" />
+              <div class="f-actions"><button class="icon-btn">💾</button><button class="icon-btn">🗑</button></div>
+            </div>
+            <div class="field">
+              <label>text</label>
+              <span class="badge t-obj">obj</span>
+              <button class="jump">跳转</button>
+              <span class="preview">{ "zh": "末班车……已经走了四十分钟了吧？", "en": "…" }</span>
+              <div class="f-actions"><button class="icon-btn">💾</button><button class="icon-btn">🗑</button></div>
+            </div>
+            <div class="field">
+              <label>options</label>
+              <span class="badge t-arr">arr</span>
+              <button class="jump">跳转</button>
+              <span class="preview">[ { "text": "再等等，说不定会加开一班。" … 共 2 项 ]</span>
+              <div class="f-actions"><button class="icon-btn">💾</button><button class="icon-btn">🗑</button></div>
+            </div>
+          </div>
+          <div class="addbar">
+            <select class="input input-sm"><option>空字符串 ""</option></select>
+            <button class="btn btn-sm btn-create">＋ 添加</button>
+            <button class="btn btn-sm btn-jump">+ 按模板添加</button>
+          </div>
+        </div>
+
+        <!-- 章节视图 -->
+        <div class="view view-chapter">
+          <div class="chapter-bar">
+            <div class="cb-left">
+              <span class="crumb">content</span>
+              <span class="badge t-arr">arr</span>
+              <button class="btn btn-sm">⚙️ 显示列</button>
+            </div>
+            <div class="cb-right">
+              <span class="count">共 5 条</span>
+              <button class="btn btn-sm btn-create">按模板新增</button>
+              <button class="btn btn-sm">＋ 自定义</button>
+            </div>
+          </div>
+          <div class="ctable">
+            <div class="ctable-head">
+              <span class="c-avatar">头像</span><span class="c-id">id</span><span class="c-speaker">speaker</span>
+              <span class="c-head">headimage</span><span class="c-voice">voice</span><span class="c-text">text</span>
+            </div>
+            <div class="ctable-row"><span class="c-avatar">旁</span><span class="c-id">n_0041</span><span class="c-speaker"><input class="input input-sm" value="旁白" /></span><span class="c-head"><input class="input input-sm" value="none" /></span><span class="c-voice"><input class="input input-sm" value="" /></span><span class="c-text"><input class="input input-sm" value="雨点砸在铁皮雨棚上，像有人不停地敲门。" /></span></div>
+            <div class="ctable-row"><span class="c-avatar">林</span><span class="c-id">n_0042</span><span class="c-speaker"><input class="input input-sm" value="林知夏" /></span><span class="c-head"><input class="input input-sm" value="lin_serious.png" /></span><span class="c-voice"><input class="input input-sm" value="lin_0042" /></span><span class="c-text"><input class="input input-sm" value="末班车……已经走了四十分钟了吧？" /></span></div>
+            <div class="ctable-row"><span class="c-avatar">周</span><span class="c-id">n_0043</span><span class="c-speaker"><input class="input input-sm" value="老周" /></span><span class="c-head"><input class="input input-sm" value="zhou_neutral.png" /></span><span class="c-voice"><input class="input input-sm" value="zhou_0043" /></span><span class="c-text"><input class="input input-sm" value="别等了。这种天，调度室连灯都懒得开。" /></span></div>
+            <div class="ctable-row"><span class="c-avatar">?</span><span class="c-id">n_0044</span><span class="c-speaker"><input class="input input-sm" value="" placeholder="null" /></span><span class="c-head"><input class="input input-sm" value="" placeholder="null" /></span><span class="c-voice"><input class="input input-sm" value="" placeholder="null" /></span><span class="c-text"><input class="input input-sm" value="" placeholder="null" /></span></div>
+            <div class="ctable-row"><span class="c-avatar">林</span><span class="c-id">n_0045</span><span class="c-speaker"><input class="input input-sm" value="林知夏" /></span><span class="c-head"><input class="input input-sm" value="lin_soft.png" /></span><span class="c-voice"><input class="input input-sm" value="" /></span><span class="c-text"><input class="input input-sm" value="……那就走。" /></span></div>
+          </div>
+        </div>
+
+        <!-- JSON 视图 -->
+        <div class="view view-json">
+          <pre class="code json-doc">{
+  "meta": { "title": "雨夜车站", "chapter": 3, "author": "老陈" },
+  "content": [
+    {
+      "id": "n_0041",
+      "speaker": "旁白",
+      "headimage": "none",
+      "voice": "",
+      "text": { "zh": "雨点砸在铁皮雨棚上，像有人不停地敲门。", "en": "" },
+      "options": []
+    },
+    {
+      "id": "n_0042",
+      "speaker": "林知夏",
+      "headimage": "lin_serious.png",
+      "voice": "lin_0042",
+      "text": { "zh": "末班车……已经走了四十分钟了吧？", "en": "…" },
+      "options": [
+        { "text": "再等等，说不定会加开一班。", "actions": ["flag.wait=true"] },
+        { "text": "走吧，我陪你走回去。", "actions": ["flag.walk=true"] }
+      ]
+    },
+    {
+      "id": "n_0043",
+      "speaker": "老周",
+      "headimage": "zhou_neutral.png",
+      "voice": "zhou_0043",
+      "text": { "zh": "别等了。这种天，调度室连灯都懒得开。", "en": "" },
+      "options": []
+    },
+    { "id": "n_0044", "speaker": null, "headimage": null, "voice": null, "text": null, "options": [] },
+    {
+      "id": "n_0045",
+      "speaker": "林知夏",
+      "headimage": "lin_soft.png",
+      "voice": "",
+      "text": { "zh": "……那就走。", "en": "Then let's walk." },
+      "options": []
+    }
+  ],
+  "flags": { "wait": false, "walk": true, "rain": 3, "note": "" }
+}</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 右侧预览 ============ -->
+    <aside class="right">
+      <div class="panel-head">
+        <span class="panel-title">JSON 预览</span>
+        <div class="head-actions">
+          <button class="btn btn-sm">格式化</button>
+          <button class="icon-btn">▶</button>
+        </div>
+      </div>
+      <pre class="code mirror">{
+  "id": "n_0042",
+  "speaker": "林知夏",
+  "headimage": "lin_serious.png",
+  "voice": "lin_0042",
+  "text": {
+    "zh": "末班车……已经走了四十分钟了吧？",
+    "en": "The last train left forty minutes ago, hasn't it?"
+  },
+  "options": [
+    {
+      "text": "再等等，说不定会加开一班。",
+      "actions": ["flag.wait=true"]
+    },
+    {
+      "text": "走吧，我陪你走回去。",
+      "actions": ["flag.walk=true"]
+    }
+  ]
+}</pre>
+    </aside>
+  </div>
+
+  <!-- ============ 底部状态栏 ============ -->
+  <footer class="status">
+    <div class="st-group">
+      <span class="st-file">雨夜车站.json</span>
+      <span class="st-sep"></span>
+      <span class="st-path">content → [1]</span>
+    </div>
+    <div class="st-group">
+      <span class="st-dim">5 节点 · 2 分支</span>
+      <span class="st-sep"></span>
+      <span class="st-dim">侧栏 · 大纲</span>
+      <span class="st-sep"></span>
+      <span class="st-save">● 已保存 23:41</span>
+    </div>
+  </footer>
+</div>
+
+<script src="./mock.js"></script>
+</body>
+</html>

@@ -1,0 +1,140 @@
+/* ==========================================================
+   A 深色专业工作台
+   冷灰分层 / 1px 细边框 / 紧凑密度 / 等宽数字点缀 / IDE 式克制
+   ========================================================== */
+
+html.dir-a {
+  --font: "Inter", "Helvetica Neue", system-ui, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-head: var(--font);
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+
+  --bg: #15181d;
+  --bg-panel: #1a1e24;
+  --bg-chrome: #12151a;
+  --bg-head: #1a1e24;
+  --bg-status: #12151a;
+  --border: #262b33;
+  --border-soft: #22262d;
+  --border-strong: #333a45;
+  --border-w: 1px;
+
+  --text: #d6dbe3;
+  --text-dim: #8d96a3;
+  --text-faint: #667080;
+
+  --accent: #6ea8fe;
+  --accent-hover: #8fbcff;
+  --accent-ink: #08111f;
+  --accent-soft: rgba(110, 168, 254, 0.12);
+  --create: #2f9e4f;
+  --create-hover: #3fb95f;
+  --create-ink: #04130a;
+  --create-ink-soft: #57c46a;
+
+  --hover: rgba(255, 255, 255, 0.05);
+  --selected: rgba(110, 168, 254, 0.14);
+  --key-ink: #9ecbff;
+  --num-ink: #b3c0d1;
+
+  --btn-bg: #21262e;
+  --btn-bg-hover: #2a313b;
+  --btn-ink: #d6dbe3;
+  --input-bg: #12161b;
+
+  --radius: 3px;
+  --lh: 1.45;
+
+  /* 结构尺寸：整体紧凑 */
+  --h-toolbar: 46px;
+  --h-head: 32px;
+  --h-status: 22px;
+  --h-btn: 26px;
+  --h-tab: 24px;
+  --w-activity: 52px;
+  --w-side: 288px;
+  --w-right: 380px;
+
+  /* 字号：12/11/10 三档 + 等宽小号 */
+  --fs-body: 12.5px;
+  --fs-sm: 12px;
+  --fs-xs: 11px;
+  --fs-xxs: 10px;
+  --fs-title: 15px;
+  --fs-code: 11.5px;
+  --code-lh: 1.55;
+
+  /* 间距：行 24px、字段 2px 间隔 */
+  --row: 24px;
+  --field-gap: 2px;
+  --gap: 6px;
+  --gap-toolbar: 8px;
+  --gap-tab: 2px;
+  --gap-block: 10px;
+  --indent: 12px;
+  --label-w: 88px;
+  --avatar: 24px;
+  --sep-h: 16px;
+  --pair-gap: 1px;
+
+  --pad-toolbar: 0 12px;
+  --pad-head: 0 10px;
+  --pad-head-r: 8px;
+  --pad-tabs: 8px;
+  --pad-editor: 10px 14px 14px;
+  --pad-btn: 9px;
+  --pad-btn-sm: 7px;
+  --pad-input: 7px;
+  --pad-search: 6px;
+  --pad-tree: 4px;
+  --pad-row: 8px;
+  --pad-code: 10px 12px;
+  --pad-status: 0 10px;
+  --pad-head-b: 8px;
+  --act-pad: 5px 2px;
+  --act-icon: 15px;
+
+  --head-weight: 600;
+  --head-tracking: 0.02em;
+  --title-weight: 600;
+  --title-tracking: 0;
+
+  --tab-active-bg: rgba(110, 168, 254, 0.14);
+  --tab-active-border: rgba(110, 168, 254, 0.45);
+  --tab-active-ink: #9ecbff;
+  --tab-active-weight: 600;
+  --accent-bar-w: 2px;
+
+  --badge-border: transparent;
+  --str-ink: #8fd4a6;
+  --str-bg: rgba(63, 185, 80, 0.10);
+  --obj-ink: #e0b56a;
+  --obj-bg: rgba(224, 181, 106, 0.10);
+  --arr-ink: #9ecbff;
+  --arr-bg: rgba(110, 168, 254, 0.10);
+
+  --code-bg: #12151a;
+  --code-ink: #c7cfda;
+  --code-key: #9ecbff;
+  --code-str: #8fd4a6;
+  --code-num: #e0b56a;
+  --code-bool: #d18ee8;
+}
+
+/* 变体细节：工具栏按钮更矮、面板头无衬线小字、右上角预览更窄 */
+html.dir-a .tb-file .input { max-width: 260px; }
+html.dir-a .panel-title { font-size: 11.5px; }
+html.dir-a .editor-head h1 { font-family: var(--mono); font-size: 13.5px; }
+html.dir-a .field > label { letter-spacing: 0.02em; }
+html.dir-a .mirror { border-left: 1px solid var(--border-soft); }
+html.dir-a .status .st-file { font-family: var(--mono); font-size: 11px; }
+
+@media (max-width: 900px) {
+  html.dir-a {
+    --w-side: 200px;
+    --w-right: 232px;
+    --w-activity: 46px;
+    --indent: 10px;
+    --label-w: 68px;
+    --pad-editor: 8px 10px 12px;
+  }
+}
