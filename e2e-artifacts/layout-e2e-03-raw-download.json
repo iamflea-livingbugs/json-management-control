@@ -1,0 +1,31 @@
+{
+    "title": "非 AVG 结构",
+    "nullField": null,
+    "emptyStr": "已编辑",
+    "emptyObj": {},
+    "nested": {
+        "deep": {
+            "value": 1,
+            "nil": null
+        }
+    },
+    "list": [
+        1,
+        "two",
+        {
+            "three": 3
+        },
+        null,
+        ""
+    ],
+    "sections": [
+        {
+            "heading": "A",
+            "body": "aaa"
+        },
+        {
+            "heading": "B",
+            "body": ""
+        }
+    ]
+}

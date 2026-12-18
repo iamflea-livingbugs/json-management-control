@@ -16,9 +16,9 @@
 <template>
   <div class="editor-tab-panel">
 
-    <!-- ===== 顶部工具栏 ===== -->
-    <div class="container row">
-      <div class="col-5">
+    <!-- ===== 顶部工具栏（左：路径/类型/列设置，右：计数与新增，窄窗口换行）===== -->
+    <div class="chapter-toolbar">
+      <div class="chapter-toolbar-main">
         <span class="chapter-count chapter-breadcrumb" :class="{ 'is-copied': copied }" @click="copyPath">
           <span class="chapter-breadcrumb-text">{{ displayPathLabel }}</span>
           <span class="chapter-breadcrumb-full">
@@ -26,20 +26,14 @@
             <span class="chapter-breadcrumb-full-hint">（点击复制）</span>
           </span>
         </span>
+        <span class="chapter-type-badge">{{ typeLabel }}</span>
         <button class="my-btn my-btn-sm" @click="openColumnConfig">⚙️ 显示列</button>
-        <span class="badge bg-secondary">{{ typeLabel }}</span>
       </div>
-      <div class="col-5 d-flex justify-content-end">
-
-        <div class="container d-flex align-items-center">
-          <button class="my-btn my-btn-sm my-btn-create" @click="showAddDialog">按模板新增</button>
-          <button class="my-btn my-btn-sm" @click="showAddCustom">＋ 自定义</button>
-        </div>
-        <div class="container d-flex align-items-center">
-          <span class="chapter-count text-center">共 {{ entries.length }} 条</span>
-        </div>
+      <div class="chapter-toolbar-actions">
+        <span class="chapter-count">共 {{ entries.length }} 条</span>
+        <button class="my-btn my-btn-sm my-btn-create" @click="showAddDialog">按模板新增</button>
+        <button class="my-btn my-btn-sm" @click="showAddCustom">＋ 自定义</button>
       </div>
-
     </div>
 
     <!-- ===== 空数据提示 ===== -->

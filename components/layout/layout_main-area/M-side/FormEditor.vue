@@ -2,6 +2,7 @@
   <div class="editor-tab-panel" id="panel-form">
     <div class="editor-header">
       <h3>{{ pathLabel }}</h3>
+      <span v-if="entries.length > 0" class="editor-header-meta">{{ isArray ? '数组' : '对象' }} · {{ entries.length }} 项</span>
     </div>
 
     <!-- null / undefined -->
@@ -23,14 +24,11 @@
 
       <!-- 添加按钮（数组/对象共用） -->
       <div class="array-add-bar">
-        <select v-model="addType" class="my-input-sm" style="width:auto">
+        <select v-model="addType" class="my-input-sm array-add-type">
           <option v-for="opt in addOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
         </select>
-        <div class="m-4" style="display:flex;gap:8px">
-          <button class="my-btn my-btn-sm my-btn-create" @click="addItem">＋ 添加</button>
-          <button class="my-btn my-btn-sm my-btn-jump" @click="addByTemplate">+ 按模板添加</button>
-        </div>
-
+        <button class="my-btn my-btn-sm my-btn-create" @click="addItem">＋ 添加</button>
+        <button class="my-btn my-btn-sm my-btn-jump" @click="addByTemplate">+ 按模板添加</button>
       </div>
 
 

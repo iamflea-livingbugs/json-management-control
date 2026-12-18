@@ -1,0 +1,24 @@
+{
+    "title": "非 AVG 结构",
+    "nested": {
+        "deep": {
+            "value": 1
+        }
+    },
+    "list": [
+        1,
+        "two",
+        {
+            "three": 3
+        }
+    ],
+    "sections": [
+        {
+            "heading": "A",
+            "body": "aaa"
+        },
+        {
+            "heading": "B"
+        }
+    ]
+}

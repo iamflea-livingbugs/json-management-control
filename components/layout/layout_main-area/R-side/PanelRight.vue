@@ -1,8 +1,11 @@
 <template>
-  <div class="panel panel-right" id="panel-right">
+  <div class="panel panel-right" :class="{ collapsed }" id="panel-right">
     <div class="panel-header">
-      JSON 预览
-      <button class="my-btn my-btn-sm" title="格式化 JSON" @click="formatJSON">格式化</button>
+      <span class="panel-title">JSON 预览</span>
+      <div class="panel-header-actions">
+        <button class="my-btn my-btn-sm" title="格式化 JSON" @click="formatJSON">格式化</button>
+        <button class="my-btn-icon" title="收起预览面板" @click="collapsed = true">▶</button>
+      </div>
     </div>
     <div class="json-mirror">
       <pre class="json-highlight" ref="highlightPre"></pre>
@@ -17,6 +20,10 @@
       ></textarea>
       <div class="json-error" ref="errorDiv" style="display:none"></div>
     </div>
+    <!-- 收起后只留一条竖向标签，点击恢复（窄窗口下腾出编辑区宽度） -->
+    <button class="panel-rail" title="展开 JSON 预览" @click="collapsed = false">
+      <span class="panel-rail-text">JSON 预览</span>
+    </button>
   </div>
 </template>
 
@@ -30,6 +37,9 @@ const storyStore = useStoryStore()
 const editor = ref(null)
 const highlightPre = ref(null)
 const errorDiv = ref(null)
+
+// 预览面板收起状态（纯布局状态，不涉及数据）
+const collapsed = ref(false)
 
 // ---- 高亮辅助 ----
 function applyHighlight(text) {

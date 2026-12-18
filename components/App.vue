@@ -1,27 +1,31 @@
 <template>
   <div id="app-root">
-    <div class="container-fluid row justify-content-around mb-3 mt-3">
-      <div class="d-flex col-4">
-        <div class="btn-group">
-          <button id="btn-add-node" class="my-btn my-btn-create" @click="onCreate">＋ 新建 JSON</button>
-          <button id="btn-undo" class="my-btn" title="撤销 (Ctrl+Z)" :disabled="!store.canUndo" @click="store.undo()">↶</button>
-          <button id="btn-redo" class="my-btn" title="重做 (Ctrl+Shift+Z)" :disabled="!store.canRedo" @click="store.redo()">↷</button>
-          <button id="btn-import" class="my-btn" title="打开本地 .json 文件（获得读写权限，Chrome/Edge）" @click="onImport">📥 导入 JSON</button>
-          <button id="btn-save" class="my-btn my-btn-primary" title="覆盖保存到已打开的本地文件（需先导入）" @click="onSave">💾 保存</button>
-          <button id="btn-save-as" class="my-btn" title="另存为本地文件（新位置）" @click="onSaveAs">另存为</button>
-          <button id="btn-export" class="my-btn" title="下载 JSON 副本（原样保存，不影响原文件）" @click="onDownload">⬇️ 下载 JSON</button>
-          <button id="btn-export-clean" class="my-btn" title="导出纯净版（删除空字符串/null/空对象，导出前会列出将删除的字段）" @click="onDownloadClean">🧹 纯净版</button>
+    <!-- ===== 顶部工具栏：文件操作 / 文件名 / 编辑工具（三段式，窄窗口自动换行）===== -->
+    <header class="app-toolbar" id="app-toolbar">
+      <div class="toolbar-group toolbar-group-actions">
+        <button id="btn-add-node" class="my-btn my-btn-create" @click="onCreate">＋ 新建 JSON</button>
+        <div class="btn-cluster" role="group" aria-label="历史操作">
+          <button id="btn-undo" class="my-btn my-btn-cluster" title="撤销 (Ctrl+Z)" :disabled="!store.canUndo" @click="store.undo()">↶</button>
+          <button id="btn-redo" class="my-btn my-btn-cluster" title="重做 (Ctrl+Shift+Z)" :disabled="!store.canRedo" @click="store.redo()">↷</button>
         </div>
+        <span class="toolbar-sep" aria-hidden="true"></span>
+        <button id="btn-import" class="my-btn" title="打开本地 .json 文件（获得读写权限，Chrome/Edge）" @click="onImport">📥 导入 JSON</button>
+        <button id="btn-save" class="my-btn my-btn-primary" title="覆盖保存到已打开的本地文件（需先导入）" @click="onSave">💾 保存</button>
+        <button id="btn-save-as" class="my-btn" title="另存为本地文件（新位置）" @click="onSaveAs">另存为</button>
+        <button id="btn-export" class="my-btn" title="下载 JSON 副本（原样保存，不影响原文件）" @click="onDownload">⬇️ 下载 JSON</button>
+        <button id="btn-export-clean" class="my-btn" title="导出纯净版（删除空字符串/null/空对象，导出前会列出将删除的字段）" @click="onDownloadClean">🧹 纯净版</button>
       </div>
-      <div class="d-flex col-4 justify-content-center align-items-center">
-        <label for="curjson-name">文件名：</label>
-        <input id="curjson-name" class="my-input-sm" :value="curJsonName" @input="onNameInput" />
+
+      <div class="toolbar-group toolbar-group-file">
+        <label class="toolbar-label" for="curjson-name">文件名</label>
+        <input id="curjson-name" class="my-input toolbar-name-input" :value="curJsonName" @input="onNameInput" />
       </div>
-      <div class="d-flex col-4 justify-content-end">
+
+      <div class="toolbar-group toolbar-group-tools">
         <button class="my-btn" @click="templateEditorOpen = true">📋 编辑模板</button>
         <button class="my-btn" title="管理字段显示名称" @click="labelManagerOpen = true">🏷️ 标签</button>
       </div>
-    </div>
+    </header>
 
     <div class="main-area">
       <!-- 活动栏（Vue 组件，props/emit 通信） -->
@@ -56,6 +60,20 @@
       <PanelRight />
     </div>
 
+    <!-- ===== 底部状态栏：文件名 / 当前路径 / 自动保存状态 ===== -->
+    <footer class="status-bar" id="status-bar">
+      <div class="status-group">
+        <span class="status-item status-file" :title="curJsonName">{{ curJsonName }}</span>
+        <span class="status-sep" aria-hidden="true"></span>
+        <span class="status-item status-path" :title="'当前路径：' + statusPath">{{ statusPath }}</span>
+      </div>
+      <div class="status-group">
+        <span class="status-item status-view">{{ sideTitle ? '侧栏 · ' + sideTitle : '侧栏已收起' }}</span>
+        <span class="status-sep" aria-hidden="true"></span>
+        <AutoSaveIndicator />
+      </div>
+    </footer>
+
     <TemplateEditor v-model:visible="templateEditorOpen" />
     <LabelManager v-model:visible="labelManagerOpen" />
   </div>
@@ -74,6 +92,7 @@ import {
   getCurrentFileHandle, isFileSystemAccessSupported
 } from '../js/logic/logic-localFile.js'
 import ActivityBar from './layout/layout_main-area/L-side/ActivityBar.vue'
+import AutoSaveIndicator from './layout/layout_toolbar/AutoSaveIndicator.vue'
 import { useSplitters } from './layout/useSplitters.js'
 useSplitters()
 import PanelRight from './layout/layout_main-area/R-side/PanelRight.vue'
@@ -91,6 +110,12 @@ const sidePanelOpen = ref(true)
 const sideTitle = computed(() => VIEW_LABELS[activeView.value] || activeView.value)
 const templateEditorOpen = ref(false)
 const labelManagerOpen = ref(false)
+
+// 状态栏：当前选中路径（只读展示，不参与数据逻辑）
+const statusPath = computed(() => {
+  const p = store.currentPath || []
+  return p.length === 0 ? '(root)' : p.join(' → ')
+})
 
 // ===== 工具栏：文件名 =====
 const curJsonName = computed(() => store.getCurJsonName())

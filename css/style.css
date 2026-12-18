@@ -72,23 +72,64 @@ textarea {
 
 /* -- CSS 变量（主题系统）-- */
 :root {
+    /* -- 字体 -- */
     --font-family: '仓耳与墨W04', 'Segoe UI', 'Microsoft YaHei', sans-serif;
     --font-mono: 'FiraCode', 'Consolas', 'Courier New', monospace;
     --font-size-base: 16px;
+
+    /* -- 字号刻度（rem 随 --font-size-base 缩放，设置面板的字号滑块仍然生效）-- */
+    --fs-2xs: 0.6875rem;   /* 11px 角标 / 状态栏 */
+    --fs-xs: 0.75rem;      /* 12px 次要信息 */
+    --fs-sm: 0.8125rem;    /* 13px 树 / 列表 / 小按钮 */
+    --fs-md: 0.875rem;     /* 14px 正文 / 输入框 */
+    --fs-lg: 1rem;         /* 16px 区块标题 */
+    --fs-xl: 1.25rem;      /* 20px 页面标题 */
+
+    /* -- 间距刻度 -- */
+    --sp-1: 4px;
+    --sp-2: 8px;
+    --sp-3: 12px;
+    --sp-4: 16px;
+    --sp-5: 24px;
+
+    /* -- 结构尺寸（工具栏 / 面板头 / 状态栏 / 活动栏）-- */
+    --h-toolbar: 52px;
+    --h-panel-header: 40px;
+    --h-statusbar: 26px;
+    --w-activity: 60px;
+
+    /* -- 圆角 -- */
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-lg: 10px;
+    --radius: 6px;         /* 兼容旧规则 */
+
+    /* -- 主题色（设置面板会覆盖这些变量）-- */
     --bg: #1a1a2e;
     --bg-panel: #16213e;
     --bg-input: #0f3460;
     --border: #2a2a4a;
     --text: #e0e0e0;
-    --text-dim:
-    . #888;
+    --text-dim: #888;
     --accent: #e94560;
     --accent-hover: #ff6b81;
     --success: #4ecca3;
     --create: #42c942;
     --warn: #f0a500;
-    --radius: 6px;
+
+    /* -- 派生色：用主题色混合得到，切换主题时自动跟随 -- */
+    --bg-raised: color-mix(in srgb, var(--bg-panel) 72%, var(--bg));
+    --bg-sunken: color-mix(in srgb, var(--bg) 78%, #000);
+    --bg-hover: color-mix(in srgb, var(--text) 8%, transparent);
+    --bg-active: color-mix(in srgb, var(--accent) 16%, transparent);
+    --border-soft: color-mix(in srgb, var(--border) 70%, transparent);
+    --border-strong: color-mix(in srgb, var(--border) 55%, var(--text) 14%);
+    --focus-ring: 0 0 0 2px color-mix(in srgb, var(--accent) 38%, transparent);
+
+    /* -- 阴影与过渡 -- */
     --shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.45);
+    --transition: 0.16s ease;
 }
 
 /* -- 页面根元素 -- */
@@ -132,82 +173,146 @@ select,
    2. 布局 — 工具栏、活动栏、主区域、面板、分隔条
    ========================================== */
 
-/* -- 工具栏 -- */
-.toolbar {
+/* -- 顶部工具栏（三段式：文件操作 | 文件名 | 工具）-- */
+.app-toolbar {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    padding: 1rem 2rem;
+    flex-wrap: wrap;
+    gap: var(--sp-2) var(--sp-4);
+    padding: var(--sp-2) var(--sp-4);
+    min-height: var(--h-toolbar);
     background: var(--bg-panel);
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
-    gap: 8px;
+    z-index: 3;
 }
 
-.sep {
+.toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    min-width: 0;
+}
+
+/* 文件操作组：按钮最多，允许换行，避免窄窗口被裁掉 */
+.toolbar-group-actions {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    row-gap: var(--sp-1);
+}
+
+/* 文件名组：占据中间弹性空间 */
+.toolbar-group-file {
+    flex: 1 1 200px;
+    min-width: 150px;
+    justify-content: center;
+    gap: var(--sp-2);
+}
+
+/* 工具组：始终靠右 */
+.toolbar-group-tools {
+    margin-left: auto;
+}
+
+.toolbar-label {
+    font-size: var(--fs-sm);
+    color: var(--text-dim);
+    white-space: nowrap;
+}
+
+.toolbar-name-input {
+    width: 100%;
+    max-width: 280px;
+    min-width: 96px;
+}
+
+.toolbar-sep {
     width: 1px;
-    height: 24px;
+    height: 18px;
     background: var(--border);
-    margin: 0 4px;
+    flex-shrink: 0;
+}
+
+/* 撤销 / 重做贴在一起，视觉上是一个控制簇 */
+.btn-cluster {
+    display: flex;
+    gap: 1px;
+}
+
+.btn-cluster .my-btn-cluster:first-child {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
+.btn-cluster .my-btn-cluster:last-child {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
 }
 
 /* -- 活动栏（左侧图标列）-- */
 .activity-bar {
-    width: 64px;
-    min-width: 64px;
+    width: var(--w-activity);
+    min-width: var(--w-activity);
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    padding-top: 8px;
-    gap: 2px;
-    background: var(--bg);
+    padding: var(--sp-2) 0;
+    gap: var(--sp-1);
+    background: var(--bg-sunken);
     border-right: 1px solid var(--border);
     flex-shrink: 0;
-    z-index: 1;
+    z-index: 2;
 }
 
 .activity-btn {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 2px;
-    padding: 6px 4px 4px;
-    border-radius: var(--radius);
+    gap: 3px;
+    padding: var(--sp-2) 2px;
+    border-radius: var(--radius-md);
     cursor: pointer;
     color: var(--text-dim);
-    transition: background 0.15s, color 0.15s;
+    transition: background var(--transition), color var(--transition);
     user-select: none;
     position: relative;
-    margin: 0 4px;
+    margin: 0 var(--sp-1);
+}
+
+.activity-bar-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-1);
 }
 
 .activity-btn:hover {
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--bg-hover);
     color: var(--text);
 }
 
 .activity-btn.active {
     color: var(--accent);
+    background: var(--bg-active);
 }
 
 .activity-btn.active::before {
     content: '';
     position: absolute;
     left: -4px;
-    top: 6px;
-    bottom: 6px;
+    top: 8px;
+    bottom: 8px;
     width: 3px;
     background: var(--accent);
     border-radius: 2px;
 }
 
 .activity-icon {
-    font-size: 1.2rem;
+    font-size: 1.15rem;
     line-height: 1;
 }
 
 .activity-label {
-    font-size: 0.65rem;
+    font-size: var(--fs-2xs);
     line-height: 1.1;
     white-space: nowrap;
 }
@@ -216,16 +321,21 @@ select,
 .main-area {
     display: flex;
     flex: 1;
+    min-height: 0;
+    min-width: 0;
     overflow: hidden;
+    position: relative;
 }
 
 /* -- 面板通用 -- */
 .panel {
     display: flex;
     flex-direction: column;
+    min-width: 0;
+    min-height: 0;
     border-right: 1px solid var(--border);
     overflow: hidden;
-    width: max-content;
+    background: var(--bg);
 }
 
 .panel:last-child {
@@ -234,22 +344,54 @@ select,
 
 /* 面板 Header */
 .panel-header {
-    padding: 8px 12px;
-    font-weight: 600;
-    background: var(--bg-panel);
-    border-bottom: 2px solid var(--border);
-    flex-shrink: 0;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--sp-2);
+    height: var(--h-panel-header);
+    min-height: var(--h-panel-header);
+    padding: 0 var(--sp-3);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    color: var(--text-dim);
+    letter-spacing: 0.02em;
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+}
+
+.panel-title {
+    color: var(--text);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.panel-header-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-1);
+    margin-left: auto;
+}
+
+/* 侧栏标题 + 右侧关闭按钮 */
+#side-panel-header {
+    color: var(--text);
+    justify-content: space-between;
+}
+
+#side-panel-header .my-btn-icon {
+    margin-left: auto;
 }
 
 /* -- 左侧面板（大纲树）-- */
 .panel-side {
-    width: 320px;
-    min-width: 180px;
+    width: 300px;
+    min-width: 200px;
+    flex: 0 0 auto;
     overflow: hidden;
-    transition: width 0.3s ease, min-width 0.3s ease;
+    background: var(--bg-panel);
+    transition: width 0.25s ease, min-width 0.25s ease;
 }
 
 .panel-side.no-transition {
@@ -269,9 +411,13 @@ select,
 }
 
 .panel-side-inner {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
     opacity: 1;
     transition: opacity 0.15s ease;
-    min-width: 320px;
 }
 
 .panel-side-header {
@@ -289,16 +435,65 @@ select,
 
 /* -- 中间面板（编辑区）-- */
 .panel-center {
-    flex: 1;
-    min-width: 200px;
+    flex: 1 1 58%;
+    min-width: 240px;
     overflow: hidden;
 }
 
 /* -- 右侧面板（JSON 预览）-- */
 .panel-right {
-    flex: 1;
-    min-width: 200px;
+    flex: 0 1 38%;
+    min-width: 220px;
     overflow: hidden;
+    border-right: none;
+}
+
+/* 预览面板收起：只保留 44px 竖向标签，把宽度还给编辑区 */
+.panel-right.collapsed {
+    flex: 0 0 44px;
+    min-width: 44px;
+    width: 44px;
+    background: var(--bg-panel);
+}
+
+.panel-right.collapsed .panel-header,
+.panel-right.collapsed .json-mirror {
+    display: none;
+}
+
+.panel-rail {
+    display: none;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: color var(--transition), background var(--transition);
+}
+
+.panel-rail:hover {
+    color: var(--accent);
+    background: var(--bg-hover);
+}
+
+.panel-right.collapsed .panel-rail {
+    display: flex;
+}
+
+.panel-rail-text {
+    writing-mode: vertical-rl;
+    font-size: var(--fs-sm);
+    letter-spacing: 0.1em;
+}
+
+/* 预览面板收起时，它前面的分隔条也不再占位 */
+.main-area:has(.panel-right.collapsed) .splitter[data-target="right"] {
+    width: 0;
+    min-width: 0;
+    pointer-events: none;
 }
 
 /* -- 侧面板子视图 -- */
@@ -306,6 +501,7 @@ select,
     flex: 1;
     display: flex;
     flex-direction: column;
+    min-height: 0;
     overflow: hidden;
 }
 
@@ -316,14 +512,15 @@ select,
 .side-view-content {
     flex: 1;
     overflow-y: auto;
-    padding: 12px;
+    overflow-x: hidden;
+    padding: var(--sp-3);
 }
 
 .side-view-placeholder {
     color: var(--text-dim);
     text-align: center;
-    padding: 24px 12px;
-    font-size: 1rem;
+    padding: var(--sp-5) var(--sp-3);
+    font-size: var(--fs-md);
 }
 
 /* -- 原生 JS 组件标记（用于标识未 Vue 化的模块）-- */
@@ -346,9 +543,9 @@ select,
 .splitter {
     width: 5px;
     cursor: col-resize;
-    background: var(--border);
+    background: var(--border-soft);
     flex-shrink: 0;
-    transition: background 0.15s, width 0.3s ease;
+    transition: background var(--transition), width 0.25s ease;
 }
 
 .splitter:hover,
@@ -357,35 +554,64 @@ select,
 }
 
 /* ==========================================
-   3. Tab 导航
+   3. Tab 导航（中间面板的视图切换）
    ========================================== */
 
-/* Tab 标签按钮 */
+.panel-header-tabs {
+    padding-left: var(--sp-2);
+    padding-right: var(--sp-2);
+}
+
+.panel-tabs {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-1);
+    height: 100%;
+    min-width: 0;
+}
+
+.panel-header-action {
+    margin-left: auto;
+}
+
+/* Tab 标签按钮：药丸形，选中用主题色描边 */
 .tab-label {
-    cursor: pointer;
-    padding: 4px 14px;
-    border-radius: var(--radius);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 26px;
+    padding: 0 var(--sp-3);
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
     color: var(--text-dim);
-    transition: background 0.15s, color 0.15s;
+    font-size: var(--fs-md);
+    cursor: pointer;
+    white-space: nowrap;
     user-select: none;
+    transition: background var(--transition), color var(--transition), border-color var(--transition);
 }
 
 .tab-label:hover {
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--bg-hover);
+    color: var(--text);
 }
 
 .tab-label.active {
-    background: var(--accent);
-    color: #fff;
+    background: var(--bg-active);
+    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+    color: var(--accent);
     font-weight: 600;
 }
 
 /* Tab 面板容器 */
 .editor-tab-panel {
     flex: 1;
-    overflow-y: hidden;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
     overflow-x: hidden;
-    padding: 12px;
     position: relative;
 }
 
@@ -393,13 +619,16 @@ select,
     display: none;
 }
 
-/* 编辑区域 */
+/* 编辑区域：唯一纵向滚动容器，表单/列表过长时在这里滚动 */
 .editor-area {
     flex: 1;
-    overflow-y: hidden;
-    padding: 12px;
-    resize: vertical;
-    min-height: 150px;
+    min-height: 0;
+    min-width: 0;
+    padding: var(--sp-3) var(--sp-4) var(--sp-4);
+    overflow-y: auto;
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
 }
 
 /* ==========================================
@@ -408,34 +637,35 @@ select,
 
 /* -- 搜索框 -- */
 .tree-search-box {
-    padding: 6px 8px;
-    border-bottom: 1px solid var(--border);
+    padding: var(--sp-2);
+    border-bottom: 1px solid var(--border-soft);
     flex-shrink: 0;
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--sp-1);
+    background: var(--bg-panel);
 }
 
 .tree-search-input {
     width: 100%;
-    padding: 5px 8px;
     flex: 1;
+    font-size: var(--fs-sm);
 }
 
 .tree-search-clear {
     padding: 2px 6px;
     border: none;
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
     background: transparent;
     color: var(--text-dim);
     cursor: pointer;
     line-height: 1;
-    font-size: 0.8125rem;
+    font-size: var(--fs-sm);
     flex-shrink: 0;
 }
 
 .tree-search-clear:hover {
-    background: rgba(233, 69, 96, 0.2);
+    background: var(--bg-active);
     color: var(--accent);
 }
 
@@ -443,30 +673,34 @@ select,
 .tree-container {
     flex: 1;
     overflow-y: auto;
-    padding: 4px 0;
+    overflow-x: hidden;
+    padding: var(--sp-1) 0;
     display: flex;
     flex-direction: column;
+    font-size: var(--fs-sm);
 }
 
 /* -- 树节点行 -- */
 .tree-row {
     display: flex;
     align-items: center;
-    gap: 4px;
-    padding: 3px 8px;
+    gap: 5px;
+    padding: 4px var(--sp-2);
+    margin: 0 var(--sp-1);
+    border-radius: var(--radius-sm);
     cursor: pointer;
     user-select: none;
     white-space: nowrap;
-    transition: opacity 0.15s;
+    transition: background var(--transition), opacity var(--transition);
 }
 
 .tree-row:hover {
-    background: rgba(255, 255, 255, 0.06);
+    background: var(--bg-hover);
 }
 
 .tree-row.selected {
-    background: rgba(233, 69, 96, 0.15);
-    border-left: 2px solid var(--accent);
+    background: var(--bg-active);
+    box-shadow: inset 2px 0 0 var(--accent);
 }
 
 .tree-row.search-dim {
@@ -474,9 +708,10 @@ select,
 }
 
 .tree-icon {
-    width: 14px;
+    width: 12px;
     color: var(--text-dim);
     flex-shrink: 0;
+    font-size: var(--fs-2xs);
 }
 
 .tree-key {
@@ -490,8 +725,10 @@ select,
 
 .tree-summary {
     color: var(--text-dim);
+    font-size: var(--fs-xs);
     overflow: hidden;
     text-overflow: ellipsis;
+    min-width: 0;
 }
 
 .tree-actions {
@@ -564,28 +801,74 @@ select,
    5. 编辑区 — 表单字段
    ========================================== */
 
+/* -- 编辑区标题（当前路径）-- */
+.editor-header {
+    display: flex;
+    align-items: baseline;
+    gap: var(--sp-2);
+    padding-bottom: var(--sp-2);
+    margin-bottom: var(--sp-3);
+    border-bottom: 1px solid var(--border-soft);
+    min-width: 0;
+}
+
 .editor-header h3 {
     margin: 0;
-    color: var(--accent);
+    font-size: var(--fs-lg);
+    font-weight: 600;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.editor-header-meta {
+    margin-left: auto;
+    flex-shrink: 0;
+    font-size: var(--fs-xs);
+    color: var(--text-dim);
 }
 
 .editor-fields {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    margin-bottom: 16px;
+    gap: 2px;
+    margin-bottom: var(--sp-3);
 }
 
+/* 字段行：标签列固定宽度，值区自适应，行悬停高亮 + 显示操作按钮 */
 .field-row {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--sp-2);
+    min-height: 34px;
+    padding: 2px var(--sp-2);
+    border-radius: var(--radius-sm);
+    min-width: 0;
+}
+
+.field-row:hover {
+    background: var(--bg-hover);
 }
 
 .field-row > label {
-    width: 90px;
+    width: 110px;
     color: var(--text-dim);
+    font-size: var(--fs-sm);
     text-align: right;
+    flex-shrink: 0;
+    overflow: hidden;
+}
+
+/* 值区输入框占满剩余宽度，避免被长内容顶出横向溢出 */
+.field-row > .my-input {
+    flex: 1;
+    min-width: 0;
+}
+
+.field-actions {
+    display: flex;
+    gap: 2px;
     flex-shrink: 0;
 }
 
@@ -633,19 +916,15 @@ select,
 
 /* -- 字段类型背景色（按类型识别）-- */
 .field-row-arr {
-    background: rgba(78, 204, 163, 0.03);
-    border-radius: 4px;
-    padding: 4px 0;
+    background: rgba(78, 204, 163, 0.035);
 }
 
 .field-row-obj {
-    background: rgba(245, 158, 11, 0.03);
-    border-radius: 4px;
-    padding: 4px 0;
+    background: rgba(245, 158, 11, 0.035);
 }
 
 .field-row-null {
-    opacity: 0.65;
+    opacity: 0.7;
 }
 
 .field-row-null .my-form-field {
@@ -656,12 +935,13 @@ select,
 /* -- 类型标签（str / num / arr / obj / nil）-- */
 .type-badge {
     font-family: var(--font-mono);
-    font-size: 0.625rem;
+    font-size: var(--fs-2xs);
     padding: 0 4px;
-    border-radius: 2px;
+    border-radius: 3px;
     flex-shrink: 0;
-    line-height: 1.5;
+    line-height: 1.6;
     letter-spacing: 0.3px;
+    text-transform: lowercase;
 }
 
 .type-str {
@@ -696,7 +976,28 @@ select,
 /* 嵌套对象摘要预览 */
 .nested-preview {
     color: var(--text-dim);
-    font-family: monospace;
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* -- 添加条目工具条（表单底部，数组/对象共用）-- */
+.array-add-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+    padding-top: var(--sp-3);
+    margin-top: var(--sp-2);
+    border-top: 1px dashed var(--border-soft);
+}
+
+.array-add-type {
+    max-width: 200px;
 }
 
 /* ==========================================
@@ -815,21 +1116,38 @@ select,
    8. 组件 — 按钮、输入框、下拉框
    ========================================== */
 
-/* -- 按钮基础 -- */
+/* -- 按钮基础：统一高度 / 圆角 / 悬停 / 按下 / 焦点 / 禁用 -- */
 .my-btn {
-    padding: 6px 14px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--sp-1);
+    height: 30px;
+    padding: 0 var(--sp-3);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
     background: var(--bg-input);
     color: var(--text);
+    font-size: var(--fs-md);
+    line-height: 1;
     cursor: pointer;
-    transition: background 0.15s, border-color 0.15s;
     white-space: nowrap;
+    transition: background var(--transition), border-color var(--transition),
+        color var(--transition), box-shadow var(--transition);
 }
 
-.my-btn:hover {
-    background: #1a4a7a;
-    border-color: #3a3a6a;
+.my-btn:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--bg-input) 72%, var(--text) 14%);
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+
+.my-btn:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+.my-btn:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
 }
 
 /* 主按钮（accent 色，用于确定/确认） */
@@ -839,68 +1157,81 @@ select,
     color: #fff;
 }
 
-.my-btn-primary:hover {
+.my-btn-primary:hover:not(:disabled) {
     background: var(--accent-hover);
+    border-color: var(--accent-hover);
 }
 
 /* 成功按钮（绿色，用于导出/保存等成功动作） */
 .my-btn-success {
     background: var(--success);
     border-color: var(--success);
-    color: var(--text);
+    color: #06281f;
 }
 
-.my-btn-success:hover {
+.my-btn-success:hover:not(:disabled) {
     background: var(--create);
+    border-color: var(--create);
 }
 
 /* 创建按钮（绿色，用于添加/新建/确定） */
-.my-btn-create {    
+.my-btn-create {
     background: var(--success);
-    color: var(--text);
     border-color: var(--success);
+    color: #06281f;
 }
 
-.my-btn-create:hover {
+.my-btn-create:hover:not(:disabled) {
     background: var(--create);
+    border-color: var(--create);
 }
 
 /* 小号按钮 */
 .my-btn-sm {
-    padding: 4px 10px;
-    font-size: 0.8rem;
+    height: 26px;
+    padding: 0 var(--sp-2);
+    font-size: var(--fs-sm);
 }
 
 /* 图标按钮（无边框，hover 显示背景） */
 .my-btn-icon {
-    width: 28px;
-    height: 28px;
+    width: 26px;
+    height: 26px;
     padding: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     background: transparent;
     border: none;
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
     color: var(--text-dim);
     cursor: pointer;
-    font-size: 0.9rem;
+    font-size: var(--fs-md);
     line-height: 1;
+    transition: background var(--transition), color var(--transition);
 }
 
 .my-btn-icon:hover {
-    background: rgba(255, 255, 255, 0.1);
+    background: var(--bg-hover);
     color: var(--text);
+}
+
+.my-btn-icon:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
 }
 
 /* 跳转按钮（嵌套字段→跳转编辑） */
 .my-btn-jump {
-    border: 1px solid var(--border);
-    border-radius: 3px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
     background: var(--bg-input);
     color: var(--accent);
     cursor: pointer;
     flex-shrink: 0;
+    padding: 3px 8px;
+    font-size: var(--fs-xs);
+    transition: background var(--transition), color var(--transition);
 }
 
 .my-btn-jump:hover {
@@ -912,7 +1243,7 @@ select,
 .my-btn-del-field,
 .my-btn-del-tmpl {
     opacity: 0;
-    transition: opacity 0.15s;
+    transition: opacity var(--transition);
     flex-shrink: 0;
 }
 
@@ -924,7 +1255,7 @@ select,
 .my-btn-del-field:hover,
 .my-btn-del-tmpl:hover {
     opacity: 1;
-    background: rgba(233, 69, 96, 0.2);
+    background: var(--bg-active);
     color: var(--accent);
 }
 
@@ -932,36 +1263,52 @@ select,
 button:disabled,
 .my-btn:disabled,
 .my-btn[disabled] {
-    opacity: 0.5;
+    opacity: 0.45;
     cursor: not-allowed;
     pointer-events: none;
 }
 
 /* -- 输入框 -- */
 .my-input {
-    padding: 6px 10px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
+    padding: 0 var(--sp-2);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
     background: var(--bg-input);
     color: var(--text);
     outline: none;
-    transition: border-color 0.15s;
+    font-size: var(--fs-md);
     font-family: inherit;
+    transition: border-color var(--transition), box-shadow var(--transition);
 }
 
 .my-input:focus {
     border-color: var(--accent);
+    box-shadow: var(--focus-ring);
+}
+
+/* 输入框/下拉框统一高度；textarea 不设高度，保持多行可拉伸 */
+input.my-input,
+input.my-input-sm,
+select.my-input,
+select.my-input-sm {
+    height: 30px;
 }
 
 .my-input-sm {
-    padding: 4px 8px;
+    padding: 0 var(--sp-2);
+    font-size: var(--fs-sm);
+}
+
+input.my-input-sm,
+select.my-input-sm {
+    height: 26px;
 }
 
 /* 标签内联编辑器（双击字段名重命名） */
 .label-editor {
     padding: 0 4px;
     border: 1px solid var(--accent);
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
     background: var(--bg-input);
     color: var(--text);
     font-family: inherit;
@@ -971,14 +1318,20 @@ button:disabled,
 
 /* -- 下拉框 -- */
 select {
-    padding: 5px 8px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
+    padding: 0 var(--sp-2);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
     background: var(--bg-input);
     color: var(--text);
     outline: none;
     cursor: pointer;
     font-family: inherit;
+    font-size: var(--fs-md);
+}
+
+select:focus {
+    border-color: var(--accent);
+    box-shadow: var(--focus-ring);
 }
 
 /* ==========================================
@@ -1396,7 +1749,39 @@ select {
 
 .chapter-count {
     color: var(--text-dim);
-    font-size: 0.875rem;
+    font-size: var(--fs-sm);
+    white-space: nowrap;
+}
+
+/* -- 章节视图顶部工具条：左右两组，窄窗口自动换行 -- */
+.chapter-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+    padding-bottom: var(--sp-2);
+    margin-bottom: var(--sp-2);
+    border-bottom: 1px solid var(--border-soft);
+    flex-shrink: 0;
+}
+
+.chapter-toolbar-main,
+.chapter-toolbar-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+    min-width: 0;
+}
+
+.chapter-toolbar-main .chapter-breadcrumb {
+    min-width: 0;
+}
+
+/* 面包屑文字宽度改为跟随可用空间，避免窄面板下撑破 */
+.chapter-toolbar-main .chapter-breadcrumb-text {
+    max-width: 100%;
 }
 
 /* -- 面包屑：路径展示、hover 完整路径提示、点击复制 -- */
@@ -1513,7 +1898,9 @@ select {
     display: flex;
     flex-direction: column;
     gap: 2px;
-    padding: 4px 0;
+    padding: 2px 0;
+    min-width: 0;
+    overflow-x: hidden;
 }
 
 /* -- 列标题行（像表格表头） -- */
@@ -1672,10 +2059,11 @@ select {
 
 .chapter-row {
     border: 1px solid transparent;
-    border-radius: var(--radius);
-    padding: 6px 8px;
+    border-radius: var(--radius-md);
+    padding: 4px var(--sp-2);
     cursor: pointer;
-    transition: border-color 0.1s, background 0.1s;
+    transition: border-color var(--transition), background var(--transition);
+    min-width: 0;
 }
 
 .chapter-row:hover {
@@ -2025,3 +2413,302 @@ select {
     margin-right: auto;
     margin-left: auto;
 }
+
+/* ==========================================
+   17. 状态栏（底部）
+   ========================================== */
+
+.status-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-3);
+    height: var(--h-statusbar);
+    min-height: var(--h-statusbar);
+    padding: 0 var(--sp-3);
+    background: var(--bg-panel);
+    border-top: 1px solid var(--border);
+    font-size: var(--fs-xs);
+    color: var(--text-dim);
+    flex-shrink: 0;
+}
+
+.status-group {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    min-width: 0;
+}
+
+.status-item {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.status-file {
+    color: var(--text);
+    font-weight: 600;
+    max-width: 220px;
+}
+
+.status-path {
+    font-family: var(--font-mono);
+    max-width: 42vw;
+}
+
+.status-view {
+    max-width: 140px;
+}
+
+.status-sep {
+    width: 1px;
+    height: 12px;
+    background: var(--border);
+    flex-shrink: 0;
+}
+
+/* ==========================================
+   18. 响应式 — 窄窗口折叠与溢出处理
+   ========================================== */
+
+/* -- 中等宽度：压缩侧栏与预览，编辑区优先 -- */
+@media (max-width: 1180px) {
+    .panel-side {
+        width: 260px;
+        min-width: 180px;
+    }
+
+    .panel-center {
+        min-width: 0;
+    }
+
+    .panel-right {
+        flex-basis: 34%;
+        min-width: 190px;
+    }
+
+    .toolbar-group-file {
+        flex-basis: 170px;
+    }
+
+    .field-row > label {
+        width: 96px;
+    }
+}
+
+/* -- 窄窗口：压缩侧栏与预览宽度，编辑区优先 -- */
+@media (max-width: 900px) {
+    :root {
+        --w-activity: 52px;
+        --h-toolbar: 46px;
+    }
+
+    .app-toolbar {
+        padding: var(--sp-2) var(--sp-3);
+        gap: var(--sp-2) var(--sp-3);
+    }
+
+    .panel-side {
+        width: 200px;
+        min-width: 170px;
+    }
+
+    /* 浮层抽屉只在极窄时启用；此档仍保持三栏，编辑区不被遮挡 */
+    .panel-center {
+        min-width: 0;
+    }
+
+    .panel-right {
+        flex: 0 0 180px;
+        min-width: 170px;
+    }
+
+    /* 工具栏按钮紧凑一档，保证窄窗口下按钮组尽量少占行 */
+    .app-toolbar .my-btn {
+        height: 28px;
+        padding: 0 var(--sp-2);
+        font-size: var(--fs-sm);
+    }
+
+    .app-toolbar .my-btn-cluster {
+        width: 28px;
+        padding: 0;
+    }
+
+    /* 中间面板头部：标签更紧凑，避免被右侧按钮挤到换行/裁切 */
+    .panel-header-tabs {
+        padding-left: var(--sp-1);
+        padding-right: var(--sp-1);
+    }
+
+    .panel-header-tabs .tab-label {
+        padding: 0 var(--sp-2);
+        font-size: var(--fs-sm);
+    }
+
+    .panel-tabs {
+        overflow: hidden;
+    }
+
+    .panel-header-action {
+        padding: 0 var(--sp-2);
+        font-size: var(--fs-sm);
+    }
+
+    .editor-area {
+        padding: var(--sp-2) var(--sp-3) var(--sp-3);
+    }
+
+    /* 字段行改为两行：标签/类型/操作一行，输入框独占一行，保证可编辑宽度 */
+    .editor-fields .field-row {
+        flex-wrap: wrap;
+        row-gap: 2px;
+    }
+
+    .editor-fields .field-row > label {
+        width: auto;
+        text-align: left;
+    }
+
+    .editor-fields .field-actions {
+        margin-left: auto;
+    }
+
+    .editor-fields .field-row > .my-input,
+    .editor-fields .nested-preview {
+        order: 4;
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+}
+
+/* -- 更窄：预览面板进一步收窄，文件名靠左 -- */
+@media (max-width: 700px) {
+    .toolbar-name-input {
+        max-width: none;
+    }
+
+    .panel-side {
+        width: 190px;
+        min-width: 160px;
+    }
+
+    .panel-right {
+        flex: 0 0 180px;
+        min-width: 150px;
+    }
+
+    .status-view,
+    .status-file {
+        display: none;
+    }
+
+    .status-path {
+        max-width: 60vw;
+    }
+
+    .chapter-breadcrumb-text {
+        max-width: 46vw;
+    }
+
+    .chapter-speaker-input {
+        width: 64px;
+    }
+}
+
+/* -- 极窄：改为上下布局（活动栏成横向条，各面板纵向排列）-- */
+@media (max-width: 620px) {
+    .main-area {
+        flex-direction: column;
+    }
+
+    .activity-bar {
+        flex-direction: row;
+        align-items: center;
+        width: 100%;
+        min-width: 0;
+        height: 44px;
+        min-height: 44px;
+        padding: 0 var(--sp-2);
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .activity-bar-buttons {
+        flex-direction: row;
+        gap: var(--sp-1);
+    }
+
+    .activity-btn {
+        flex-direction: row;
+        gap: 4px;
+        padding: 5px var(--sp-2);
+    }
+
+    .activity-btn.active::before {
+        left: 6px;
+        right: 6px;
+        top: auto;
+        bottom: -1px;
+        width: auto;
+        height: 2px;
+    }
+
+    .activity-icon {
+        font-size: 0.95rem;
+    }
+
+    .splitter {
+        display: none;
+    }
+
+    /* 侧栏改为页面顶部的一条，仍可展开/收起，不遮挡编辑区 */
+    .panel-side {
+        width: 100%;
+        min-width: 0;
+        height: 180px;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .panel-side.collapsed {
+        height: 0;
+        border-bottom: none;
+    }
+
+    .panel-center {
+        flex: 1 1 auto;
+        min-height: 180px;
+    }
+
+    .panel-right {
+        flex: 0 0 34%;
+        min-height: 110px;
+        border-top: 1px solid var(--border);
+    }
+
+    /* 预览收起时改为横向细条，贴在编辑区下方 */
+    .panel-right.collapsed {
+        flex: 0 0 30px;
+        min-width: 0;
+        width: auto;
+    }
+
+    .panel-rail-text {
+        writing-mode: horizontal-tb;
+    }
+}
+
+/* -- 矮窗口：压缩面板头，把高度留给内容 -- */
+@media (max-height: 620px) {
+    .panel-header {
+        height: 34px;
+        min-height: 34px;
+    }
+
+    .app-toolbar {
+        min-height: 44px;
+    }
+}
+

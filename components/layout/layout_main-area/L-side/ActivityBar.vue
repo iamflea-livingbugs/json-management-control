@@ -13,14 +13,11 @@
         <span class="activity-label">{{ item.label }}</span>
       </div>
     </div>
-    <AutoSaveIndicator />
   </div>
 </template>
 
 <script setup>
-import AutoSaveIndicator from '../../../layout/layout_toolbar/AutoSaveIndicator.vue'
-
-const props = defineProps({
+defineProps({
   activeView: { type: String, default: 'outline' }
 })
 
@@ -34,13 +31,8 @@ const items = [
 </script>
 
 <style scoped>
-.activity-bar {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
+/* 活动栏按钮列的排列方向统一由 css/style.css 控制（便于窄窗口切成横排） */
 .activity-bar-buttons {
   display: flex;
-  flex-direction: column;
 }
 </style>
