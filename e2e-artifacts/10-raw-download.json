@@ -1,0 +1,38 @@
+{
+    "meta": {
+        "name": "非AVG结构测试",
+        "author": "",
+        "extra": null,
+        "empty": {}
+    },
+    "content": [
+        null,
+        {
+            "id": "0",
+            "text": "第一行已编辑",
+            "options": [],
+            "nested": {
+                "a": 1,
+                "b": "",
+                "c": {}
+            }
+        },
+        {
+            "id": "1",
+            "text": "第二行"
+        }
+    ],
+    "list": [
+        1,
+        null,
+        "",
+        {},
+        {
+            "x": [
+                true,
+                false
+            ]
+        }
+    ],
+    "emptyArr": []
+}

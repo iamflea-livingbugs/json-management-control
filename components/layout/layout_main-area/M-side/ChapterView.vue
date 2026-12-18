@@ -130,24 +130,24 @@
               <div v-for="column in visibleColumns" :key="column" class="chapter-col" :class="'chapter-col-' + column">
 
                 <!-- 展开模式：纯对象按实际键渲染子字段输入框 -->
-                <template v-if="isExpandColumn(column) && isPlainObject(node[column])">
+                <template v-if="isExpandColumn(column) && isPlainObject(node?.[column])">
                   <input v-for="subKey in expandKeys(column)" :key="column + '.' + subKey"
-                    class="chapter-cell-input chapter-sub-input" :value="node[column]?.[subKey] ?? ''"
+                    class="chapter-cell-input chapter-sub-input" :value="node?.[column]?.[subKey] ?? ''"
                     :placeholder="subKey"
                     @change="event => updateSubField(rowKey, column, subKey, event.target.value)" />
                 </template>
 
                 <!-- null / undefined 空值字段 -->
-                <input v-else-if="node[column] === null || node[column] === undefined"
+                <input v-else-if="node?.[column] === null || node?.[column] === undefined"
                   class="chapter-cell-input chapter-cell-null" placeholder="—" />
 
                 <!-- 对象类型字段：显示 JSON 字符串预览 -->
-                <span v-else-if="typeof node[column] === 'object'" class="chapter-cell-display">
-                  {{ JSON.stringify(node[column]) }}
+                <span v-else-if="typeof node?.[column] === 'object'" class="chapter-cell-display">
+                  {{ JSON.stringify(node?.[column]) }}
                 </span>
 
                 <!-- 普通字段：文本或数字输入框 -->
-                <input v-else class="chapter-cell-input chapter-simple-input" :value="String(node[column])"
+                <input v-else class="chapter-cell-input chapter-simple-input" :value="String(node?.[column])"
                   @change="event => updateSimpleField(rowKey, column, event.target.value)" />
               </div>
             </template>

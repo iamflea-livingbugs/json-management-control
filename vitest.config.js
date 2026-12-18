@@ -5,6 +5,6 @@ export default defineConfig({
   plugins: [vue()],
   test: {
     environment: 'happy-dom',
-    include: ['js/logic/**/*.test.js', 'stores/**/*.test.js'],
+    include: ['js/logic/**/*.test.js', 'stores/**/*.test.js', 'components/**/*.test.js'],
   },
 })
