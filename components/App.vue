@@ -1,24 +1,31 @@
 <template>
   <div id="app-root">
-    <div class="container-fluid row justify-content-around mb-3 mt-3">
-      <div class="d-flex col-4">
-        <div class="btn-group">
-          <button id="btn-add-node" class="my-btn my-btn-create" @click="onCreate">＋ 新建 JSON</button>
-          <button id="btn-import" class="my-btn" title="打开本地 .json 文件（获得读写权限，Chrome/Edge）" @click="onImport">📥 导入 JSON</button>
-          <button id="btn-save" class="my-btn my-btn-primary" title="覆盖保存到已打开的本地文件（需先导入）" @click="onSave">💾 保存</button>
-          <button id="btn-save-as" class="my-btn" title="另存为本地文件（新位置）" @click="onSaveAs">另存为</button>
-          <button id="btn-export" class="my-btn" title="下载 JSON 副本（不影响原文件）" @click="onDownload">⬇️ 下载 JSON</button>
+    <!-- ===== 顶部工具栏：文件操作 / 文件名 / 编辑工具（三段式，窄窗口自动换行）===== -->
+    <header class="app-toolbar" id="app-toolbar">
+      <div class="toolbar-group toolbar-group-actions">
+        <button id="btn-add-node" class="my-btn my-btn-create" @click="onCreate">＋ 新建 JSON</button>
+        <div class="btn-cluster" role="group" aria-label="历史操作">
+          <button id="btn-undo" class="my-btn my-btn-cluster" title="撤销 (Ctrl+Z)" :disabled="!store.canUndo" @click="store.undo()">↶</button>
+          <button id="btn-redo" class="my-btn my-btn-cluster" title="重做 (Ctrl+Shift+Z)" :disabled="!store.canRedo" @click="store.redo()">↷</button>
         </div>
+        <span class="toolbar-sep" aria-hidden="true"></span>
+        <button id="btn-import" class="my-btn" title="打开本地 .json 文件（获得读写权限，Chrome/Edge）" @click="onImport">📥 导入 JSON</button>
+        <button id="btn-save" class="my-btn my-btn-primary" title="覆盖保存到已打开的本地文件（需先导入）" @click="onSave">💾 保存</button>
+        <button id="btn-save-as" class="my-btn" title="另存为本地文件（新位置）" @click="onSaveAs">另存为</button>
+        <button id="btn-export" class="my-btn" title="下载 JSON 副本（原样保存，不影响原文件）" @click="onDownload">⬇️ 下载 JSON</button>
+        <button id="btn-export-clean" class="my-btn" title="导出纯净版（删除空字符串/null/空对象，导出前会列出将删除的字段）" @click="onDownloadClean">🧹 纯净版</button>
       </div>
-      <div class="d-flex col-4 justify-content-center align-items-center">
-        <label for="curjson-name">文件名：</label>
-        <input id="curjson-name" class="my-input-sm" :value="curJsonName" @input="onNameInput" />
+
+      <div class="toolbar-group toolbar-group-file">
+        <label class="toolbar-label" for="curjson-name">文件名</label>
+        <input id="curjson-name" class="my-input toolbar-name-input" :value="curJsonName" @input="onNameInput" />
       </div>
-      <div class="d-flex col-4 justify-content-end">
+
+      <div class="toolbar-group toolbar-group-tools">
         <button class="my-btn" @click="templateEditorOpen = true">📋 编辑模板</button>
         <button class="my-btn" title="管理字段显示名称" @click="labelManagerOpen = true">🏷️ 标签</button>
       </div>
-    </div>
+    </header>
 
     <div class="main-area">
       <!-- 活动栏（Vue 组件，props/emit 通信） -->
@@ -53,24 +60,43 @@
       <PanelRight />
     </div>
 
+    <!-- ===== 底部状态栏：文件名 / 当前路径 / 自动保存状态 ===== -->
+    <footer class="status-bar" id="status-bar">
+      <div class="status-group">
+        <span class="status-item status-file" :title="curJsonName">{{ curJsonName }}</span>
+        <span class="status-sep" aria-hidden="true"></span>
+        <span class="status-item status-path" :title="'当前路径：' + statusPath">{{ statusPath }}</span>
+        <span class="status-sep" aria-hidden="true"></span>
+        <span class="status-item status-node" :title="'当前节点：' + statusType">{{ statusType }}</span>
+        <span class="status-sep" aria-hidden="true"></span>
+        <span class="status-item status-size" :title="'当前节点体积：' + statusSize">{{ statusSize }}</span>
+      </div>
+      <div class="status-group">
+        <span class="status-item status-view">{{ sideTitle ? '侧栏 · ' + sideTitle : '侧栏已收起' }}</span>
+        <span class="status-sep" aria-hidden="true"></span>
+        <AutoSaveIndicator />
+      </div>
+    </footer>
+
     <TemplateEditor v-model:visible="templateEditorOpen" />
     <LabelManager v-model:visible="labelManagerOpen" />
   </div>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useStoryStore } from '../stores/storyStore.js'
 import { createCurJson, createBlankCurJson } from '../js/logic/logic-storyTypes.js'
 import { exportJSON, importJSON } from '../js/logic/logic-storyIO.js'
 import { setFileName } from '../js/logic/logic-autoSave.js'
-import { showAlert } from './base/useDialog.js'
+import { showAlert, showConfirm } from './base/useDialog.js'
 import { showCreateDialog } from './base_reusable/useCreateDialog.js'
 import {
   openLocalJsonFile, saveLocalJsonFile, saveLocalJsonFileAs,
   getCurrentFileHandle, isFileSystemAccessSupported
 } from '../js/logic/logic-localFile.js'
 import ActivityBar from './layout/layout_main-area/L-side/ActivityBar.vue'
+import AutoSaveIndicator from './layout/layout_toolbar/AutoSaveIndicator.vue'
 import { useSplitters } from './layout/useSplitters.js'
 useSplitters()
 import PanelRight from './layout/layout_main-area/R-side/PanelRight.vue'
@@ -88,6 +114,39 @@ const sidePanelOpen = ref(true)
 const sideTitle = computed(() => VIEW_LABELS[activeView.value] || activeView.value)
 const templateEditorOpen = ref(false)
 const labelManagerOpen = ref(false)
+
+// 状态栏：当前选中路径（只读展示，不参与数据逻辑）
+const statusPath = computed(() => {
+  const p = store.currentPath || []
+  return p.length === 0 ? '(root)' : p.join(' → ')
+})
+
+// 状态栏：当前节点类型与体积（只读展示，不参与数据逻辑）
+const statusNode = computed(() => {
+  const p = store.currentPath || []
+  return p.length ? store.getByPath(p) : store.curJson
+})
+const statusType = computed(() => {
+  const v = statusNode.value
+  if (v === null) return 'null'
+  if (Array.isArray(v)) return `数组 · ${v.length} 项`
+  if (typeof v === 'object') return `对象 · ${Object.keys(v).length} 项`
+  if (typeof v === 'string') return '字符串'
+  if (typeof v === 'number') return '数字'
+  if (typeof v === 'boolean') return '布尔'
+  return '空'
+})
+const statusSize = computed(() => {
+  let s
+  try {
+    s = JSON.stringify(statusNode.value)
+  } catch {
+    return '—'
+  }
+  if (s === undefined) s = String(statusNode.value)
+  const bytes = new TextEncoder().encode(s).length
+  return bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`
+})
 
 // ===== 工具栏：文件名 =====
 const curJsonName = computed(() => store.getCurJsonName())
@@ -140,14 +199,15 @@ async function onImport() {
 }
 
 async function onSave() {
-  const clean = store.toCleanJSON()
   const handle = getCurrentFileHandle()
   if (!handle) {
     showAlert('当前未关联本地文件。请先「📥 导入 JSON」打开文件，或用「另存为」保存到新位置。')
     return
   }
   try {
-    await saveLocalJsonFile(handle, clean)
+    // 写回文件前保留当前数据快照，覆盖保存后仍可撤销回退
+    store.markSavePoint()
+    await saveLocalJsonFile(handle, store.toRawJSON())
     showAlert(`已保存到：${handle.name}`)
   } catch (err) {
     if (err?.name === 'AbortError') return // 用户取消
@@ -156,14 +216,15 @@ async function onSave() {
 }
 
 async function onSaveAs() {
-  const clean = store.toCleanJSON()
+  store.markSavePoint()
+  const data = store.toRawJSON()
   const name = store.getCurJsonName() + '.json'
   if (!isFileSystemAccessSupported()) {
-    exportJSON(clean, name)
+    exportJSON(data, name)
     return
   }
   try {
-    await saveLocalJsonFileAs(clean, name)
+    await saveLocalJsonFileAs(data, name)
     showAlert('已另存为本地文件。后续「💾 保存」将直接写回该文件。')
   } catch (err) {
     if (err?.name === 'AbortError') return // 用户取消
@@ -171,8 +232,28 @@ async function onSaveAs() {
   }
 }
 
+// 默认原样下载：保留空字符串、null、空对象等原始字段
 function onDownload() {
-  exportJSON(store.toCleanJSON(), store.getCurJsonName() + '.json')
+  exportJSON(store.toRawJSON(), store.getCurJsonName() + '.json')
+}
+
+// 显式「导出纯净版」：先列出将被删除的字段，用户确认后才导出
+async function onDownloadClean() {
+  const removals = store.getCleanRemovals()
+  if (removals.length > 0) {
+    const preview = removals.slice(0, 40).join('、')
+    const suffix = removals.length > 40 ? ` … 等共 ${removals.length} 项` : ''
+    const ok = await showConfirm(
+      `导出纯净版将删除 ${removals.length} 个字段（空字符串 / null / 空对象）：\n${preview}${suffix}\n\n确认导出？`
+    )
+    if (!ok) return
+  }
+  const clean = store.toCleanJSON()
+  if (clean === undefined) {
+    showAlert('当前数据在纯净版规则下会被完全清空（顶层为 null 或空字符串），已取消导出。')
+    return
+  }
+  exportJSON(clean, store.getCurJsonName() + '.clean.json')
 }
 
 // 打开本地文件后同步文件名（store / 自动保存）
@@ -205,4 +286,27 @@ function onViewChange(view) {
     activeView.value = view
   }
 }
+
+// ===== 撤销/重做快捷键 =====
+function isEditableTarget(el) {
+  if (!el || !el.tagName) return false
+  return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable
+}
+
+function onHistoryKeydown(e) {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return
+  const key = e.key.toLowerCase()
+  if (key !== 'z' && key !== 'y') return
+  // 输入框/文本域内保留浏览器原生文本撤销，避免与正在输入的文本冲突
+  if (isEditableTarget(e.target)) return
+  const isRedo = key === 'y' || (key === 'z' && e.shiftKey)
+  if (isRedo) {
+    if (store.redo()) e.preventDefault()
+  } else if (store.undo()) {
+    e.preventDefault()
+  }
+}
+
+onMounted(() => document.addEventListener('keydown', onHistoryKeydown))
+onBeforeUnmount(() => document.removeEventListener('keydown', onHistoryKeydown))
 </script>

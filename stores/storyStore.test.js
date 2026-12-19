@@ -62,13 +62,37 @@ describe('getByPath / setByPath', () => {
   })
 })
 
-describe('loadCurJson 规范化', () => {
-  it('加载时自动补全 meta 与 content 并规范化节点', () => {
+describe('loadCurJson 保留原始结构', () => {
+  it('导入只解析展示：不补 meta/content，也不注入 AVG 字段', () => {
     const store = useStoryStore()
-    store.loadCurJson({ meta: { name: '章节' }, content: [{ id: '0', speaker: '直接字符串', text: '文本' }] })
-    expect(store.curJson.meta.name).toBe('章节')
-    expect(store.curJson.content[0].speaker).toBe('直接字符串')
-    expect(store.curJson.content[0].options).toEqual([])
+    const raw = { content: [{ id: '0', speaker: '直接字符串', text: '文本' }] }
+    store.loadCurJson(raw)
+    expect(store.curJson.meta).toBeUndefined()
+    expect(store.curJson.content[0]).toEqual({ id: '0', speaker: '直接字符串', text: '文本' })
+    // 不再自动补 options / headimage / voice 等 AVG 字段
+    expect(store.curJson.content[0].options).toBeUndefined()
+    expect(store.curJson.content[0].headimage).toBeUndefined()
+    expect(store.curJson.content[0].voice).toBeUndefined()
+  })
+
+  it('保留 null、空对象、空字符串与顶层数组', () => {
+    const store = useStoryStore()
+    store.loadCurJson({ a: null, b: {}, c: '', content: [] })
+    expect(store.curJson).toEqual({ a: null, b: {}, c: '', content: [] })
+
+    const arr = [{ id: '0' }, null, '']
+    store.loadCurJson(arr)
+    expect(store.curJson).toEqual(arr)
+  })
+
+  it('顶层字符串 / null 等合法 JSON 不报错', () => {
+    const store = useStoryStore()
+    expect(() => store.loadCurJson('顶层字符串')).not.toThrow()
+    expect(store.curJson).toBe('顶层字符串')
+    expect(() => store.loadCurJson(null)).not.toThrow()
+    expect(store.curJson).toBeNull()
+    expect(() => store.loadCurJson('')).not.toThrow()
+    expect(store.curJson).toBe('')
   })
 
   it('加载后重置选中状态与路径', () => {
@@ -77,6 +101,26 @@ describe('loadCurJson 规范化', () => {
     store.loadCurJson({ meta: {}, content: [] })
     expect(store.currentPath).toEqual([])
     expect(store.selectedId).toBeNull()
+  })
+})
+
+describe('新建节点仍按模板补齐字段', () => {
+  it('addNode(content) 创建带 AVG 字段的节点', () => {
+    const store = useStoryStore()
+    store.loadCurJson({ content: [] })
+    store.addNode('content', ['content'])
+    const node = store.curJson.content[0]
+    expect(node.speaker).toBe('')
+    expect(node.headimage).toBe('')
+    expect(node.voice).toBe('')
+  })
+
+  it('addArrayItem 在 content 数组下创建带 AVG 字段的节点', () => {
+    const store = useStoryStore()
+    store.loadCurJson({ content: [] })
+    store.addArrayItem(['content'])
+    expect(store.curJson.content[0].speaker).toBe('')
+    expect(store.curJson.content[0].voice).toBe('')
   })
 })
 
@@ -165,6 +209,169 @@ describe('toCleanJSON 导出清洗', () => {
     expect(clean.meta.empty).toBeUndefined()
     expect(clean.meta.name).toBe('保留')
     expect(clean.content[0].text).toBe('保留')
+  })
+})
+
+describe('toRawJSON 原样导出', () => {
+  it('保留空字符串、null、空对象、空数组，且为深拷贝', () => {
+    const store = useStoryStore()
+    const rawSource = { a: '', b: null, c: {}, d: [], e: 0, f: false }
+    store.setByPath([], rawSource)
+    const raw = store.toRawJSON()
+    expect(raw).toEqual(rawSource)
+    expect(raw).not.toBe(store.curJson)
+    raw.a = '被修改'
+    expect(store.curJson.a).toBe('')
+  })
+})
+
+describe('getCleanRemovals 纯净版删除预览', () => {
+  it('列出将被 toCleanJSON 删除的字段路径', () => {
+    const store = useStoryStore()
+    store.setByPath([], {
+      meta: { name: '保留', author: '', desc: null, empty: {} },
+      content: [{ id: '0', text: '', keep: 1 }]
+    })
+    const removals = store.getCleanRemovals()
+    expect(removals).toContain('meta.author')
+    expect(removals).toContain('meta.desc')
+    expect(removals).toContain('meta.empty')
+    expect(removals).toContain('content.0.text')
+    expect(removals.length).toBe(4)
+  })
+})
+
+describe('撤销 / 重做', () => {
+  it('初始状态不可撤销、不可重做', () => {
+    const store = useStoryStore()
+    expect(store.canUndo).toBe(false)
+    expect(store.canRedo).toBe(false)
+    expect(store.undo()).toBe(false)
+    expect(store.redo()).toBe(false)
+  })
+
+  it('表单 / 源码写入可撤销与重做', () => {
+    const store = useStoryStore()
+    store.loadCurJson({ meta: { name: '原值' }, content: [] })
+    store.setByPath(['meta', 'name'], '新值')
+    expect(store.canUndo).toBe(true)
+    expect(store.undo()).toBe(true)
+    expect(store.curJson.meta.name).toBe('原值')
+    expect(store.canRedo).toBe(true)
+    expect(store.redo()).toBe(true)
+    expect(store.curJson.meta.name).toBe('新值')
+  })
+
+  it('删除数组元素 / 对象属性可撤销', () => {
+    const store = useStoryStore()
+    store.loadCurJson({ meta: { name: 'a', author: 'b' }, content: [{ id: '0' }, { id: '1' }] })
+    store.deleteAt(['content', '0'])
+    store.deleteAt(['meta', 'author'])
+    expect(store.curJson.content).toHaveLength(1)
+    expect(store.curJson.meta.author).toBeUndefined()
+
+    store.undo()
+    expect(store.curJson.meta.author).toBe('b')
+    store.undo()
+    expect(store.curJson.content.map(n => n.id)).toEqual(['0', '1'])
+  })
+
+  it('新建节点可撤销', () => {
+    const store = useStoryStore()
+    store.loadCurJson({ content: [] })
+    store.addNode('content', ['content'], false)
+    expect(store.curJson.content).toHaveLength(1)
+    store.undo()
+    expect(store.curJson.content).toHaveLength(0)
+    store.redo()
+    expect(store.curJson.content).toHaveLength(1)
+  })
+
+  it('选项 / 动作的编辑与删除可撤销', () => {
+    const store = useStoryStore()
+    store.loadCurJson({ content: [{ id: '0', options: [{ text: 'A', actions: [{ cmd: 'play', params: [] }] }] }] })
+    store.updateOption('0', 0, { text: 'B' })
+    store.undo()
+    expect(store.curJson.content[0].options[0].text).toBe('A')
+
+    store.deleteAction('0', 0, 0)
+    store.undo()
+    expect(store.curJson.content[0].options[0].actions).toHaveLength(1)
+  })
+
+  it('保存前快照：markSavePoint 不重复入栈，覆盖保存后仍可回退', () => {
+    const store = useStoryStore()
+    store.loadCurJson({ meta: { name: '原值' }, content: [] })
+    store.setByPath(['meta', 'name'], '改后')
+    store.markSavePoint()
+    expect(store.toRawJSON().meta.name).toBe('改后')
+
+    store.undo()
+    expect(store.curJson.meta.name).toBe('原值')
+    // 保存点没有额外塞入重复快照，一次撤销即可回到编辑前
+    expect(store.canUndo).toBe(false)
+
+    store.redo()
+    expect(store.curJson.meta.name).toBe('改后')
+  })
+
+  it('产生新编辑后丢弃 redo 分支', () => {
+    const store = useStoryStore()
+    store.loadCurJson({ a: 1 })
+    store.setByPath(['a'], 2)
+    store.setByPath(['a'], 3)
+    store.undo()
+    expect(store.curJson.a).toBe(2)
+    expect(store.canRedo).toBe(true)
+    store.setByPath(['a'], 4)
+    expect(store.canRedo).toBe(false)
+    store.undo()
+    expect(store.curJson.a).toBe(2)
+  })
+
+  it('无数据变化的 _emit 不产生历史（自动保存 / 界面刷新不塞满历史）', () => {
+    const store = useStoryStore()
+    store.loadCurJson({ a: 1 })
+    store._emit()
+    store._emit()
+    store.setCurJsonName('新文件名')
+    expect(store.canUndo).toBe(false)
+
+    store.setByPath(['a'], 2)
+    store.setCurJsonName('另一个文件名')
+    store.undo()
+    expect(store.curJson.a).toBe(1)
+    expect(store.canUndo).toBe(false)
+  })
+
+  it('打开 / 新建文档会重置历史', () => {
+    const store = useStoryStore()
+    store.loadCurJson({ a: 1 })
+    store.setByPath(['a'], 2)
+    expect(store.canUndo).toBe(true)
+    store.loadCurJson({ b: 2 })
+    expect(store.canUndo).toBe(false)
+    expect(store.canRedo).toBe(false)
+  })
+
+  it('顶层原始值（字符串）写入可撤销', () => {
+    const store = useStoryStore()
+    store.loadCurJson('hello')
+    store.setByPath([], 'world')
+    expect(store.curJson).toBe('world')
+    store.undo()
+    expect(store.curJson).toBe('hello')
+  })
+
+  it('撤销后失效路径回退到仍然有效的最近祖先', () => {
+    const store = useStoryStore()
+    store.loadCurJson({ content: [] })
+    store.selectPath(['content'])
+    store.addNode('content', ['content'])
+    expect(store.currentPath).toEqual(['content', '0'])
+    store.undo()
+    expect(store.currentPath).toEqual(['content'])
+    expect(store.selectedId).toBeNull()
   })
 })
 

@@ -36,24 +36,24 @@ const tooltip = computed(() => {
 </script>
 
 <style scoped>
+/* 位于底部状态栏右侧，作为一行状态项显示 */
 .auto-save-indicator {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 8px;
-  font-size: 0.75rem;
+  height: 100%;
+  font-size: var(--fs-xs);
   color: var(--text-dim);
   cursor: default;
   user-select: none;
-  border-top: 1px solid var(--border);
-  min-height: 24px;
+  white-space: nowrap;
 }
 .asi-icon {
-  font-size: 0.7rem;
+  font-size: var(--fs-2xs);
   line-height: 1;
 }
 .asi-text {
-  font-size: 0.7rem;
+  font-size: var(--fs-xs);
   line-height: 1;
 }
 .asi-saved {

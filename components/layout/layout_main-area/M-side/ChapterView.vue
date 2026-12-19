@@ -16,9 +16,9 @@
 <template>
   <div class="editor-tab-panel">
 
-    <!-- ===== 顶部工具栏 ===== -->
-    <div class="container row">
-      <div class="col-5">
+    <!-- ===== 顶部工具栏（左：路径/类型/列设置，右：计数与新增，窄窗口换行）===== -->
+    <div class="chapter-toolbar">
+      <div class="chapter-toolbar-main">
         <span class="chapter-count chapter-breadcrumb" :class="{ 'is-copied': copied }" @click="copyPath">
           <span class="chapter-breadcrumb-text">{{ displayPathLabel }}</span>
           <span class="chapter-breadcrumb-full">
@@ -26,20 +26,14 @@
             <span class="chapter-breadcrumb-full-hint">（点击复制）</span>
           </span>
         </span>
+        <span class="chapter-type-badge">{{ typeLabel }}</span>
         <button class="my-btn my-btn-sm" @click="openColumnConfig">⚙️ 显示列</button>
-        <span class="badge bg-secondary">{{ typeLabel }}</span>
       </div>
-      <div class="col-5 d-flex justify-content-end">
-
-        <div class="container d-flex align-items-center">
-          <button class="my-btn my-btn-sm my-btn-create" @click="showAddDialog">按模板新增</button>
-          <button class="my-btn my-btn-sm" @click="showAddCustom">＋ 自定义</button>
-        </div>
-        <div class="container d-flex align-items-center">
-          <span class="chapter-count text-center">共 {{ entries.length }} 条</span>
-        </div>
+      <div class="chapter-toolbar-actions">
+        <span class="chapter-count">共 {{ entries.length }} 条</span>
+        <button class="my-btn my-btn-sm my-btn-create" @click="showAddDialog">按模板新增</button>
+        <button class="my-btn my-btn-sm" @click="showAddCustom">＋ 自定义</button>
       </div>
-
     </div>
 
     <!-- ===== 空数据提示 ===== -->
@@ -130,24 +124,24 @@
               <div v-for="column in visibleColumns" :key="column" class="chapter-col" :class="'chapter-col-' + column">
 
                 <!-- 展开模式：纯对象按实际键渲染子字段输入框 -->
-                <template v-if="isExpandColumn(column) && isPlainObject(node[column])">
+                <template v-if="isExpandColumn(column) && isPlainObject(node?.[column])">
                   <input v-for="subKey in expandKeys(column)" :key="column + '.' + subKey"
-                    class="chapter-cell-input chapter-sub-input" :value="node[column]?.[subKey] ?? ''"
+                    class="chapter-cell-input chapter-sub-input" :value="node?.[column]?.[subKey] ?? ''"
                     :placeholder="subKey"
                     @change="event => updateSubField(rowKey, column, subKey, event.target.value)" />
                 </template>
 
                 <!-- null / undefined 空值字段 -->
-                <input v-else-if="node[column] === null || node[column] === undefined"
+                <input v-else-if="node?.[column] === null || node?.[column] === undefined"
                   class="chapter-cell-input chapter-cell-null" placeholder="—" />
 
                 <!-- 对象类型字段：显示 JSON 字符串预览 -->
-                <span v-else-if="typeof node[column] === 'object'" class="chapter-cell-display">
-                  {{ JSON.stringify(node[column]) }}
+                <span v-else-if="typeof node?.[column] === 'object'" class="chapter-cell-display">
+                  {{ JSON.stringify(node?.[column]) }}
                 </span>
 
                 <!-- 普通字段：文本或数字输入框 -->
-                <input v-else class="chapter-cell-input chapter-simple-input" :value="String(node[column])"
+                <input v-else class="chapter-cell-input chapter-simple-input" :value="String(node?.[column])"
                   @change="event => updateSimpleField(rowKey, column, event.target.value)" />
               </div>
             </template>

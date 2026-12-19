@@ -1,25 +1,33 @@
 <template>
   <div class="panel panel-center" id="panel-center">
-    <div class="panel-header">
-      <span
-        class="tab-label"
-        :class="{ active: activeTab === 'form' }"
-        data-tab="form"
-        @click="switchTab('form')"
-      >表单</span>
-      <span
-        class="tab-label"
-        :class="{ active: activeTab === 'chapter' }"
-        data-tab="chapter"
-        @click="switchTab('chapter')"
-      >章节</span>
-      <span
-        class="tab-label"
-        :class="{ active: activeTab === 'json' }"
-        data-tab="json"
-        @click="switchTab('json')"
-      >JSON</span>
-      <button class="my-btn my-btn-sm" style="margin-left:auto" title="将当前数据保存为模板" @click="saveCurrentAsTemplate">💾 存为模板</button>
+    <div class="panel-header panel-header-tabs">
+      <div class="panel-tabs" role="tablist">
+        <button
+          type="button"
+          class="tab-label"
+          role="tab"
+          :class="{ active: activeTab === 'form' }"
+          data-tab="form"
+          @click="switchTab('form')"
+        >表单</button>
+        <button
+          type="button"
+          class="tab-label"
+          role="tab"
+          :class="{ active: activeTab === 'chapter' }"
+          data-tab="chapter"
+          @click="switchTab('chapter')"
+        >章节</button>
+        <button
+          type="button"
+          class="tab-label"
+          role="tab"
+          :class="{ active: activeTab === 'json' }"
+          data-tab="json"
+          @click="switchTab('json')"
+        >源码</button>
+      </div>
+      <button class="my-btn my-btn-sm panel-header-action" title="将当前数据保存为模板" @click="saveCurrentAsTemplate">💾 存为模板</button>
     </div>
     <div id="editor-area" class="editor-area">
       <FormEditor :class="{ hidden: activeTab !== 'form' }" />

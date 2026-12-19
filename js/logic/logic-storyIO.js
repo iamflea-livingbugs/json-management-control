@@ -8,9 +8,8 @@ export function importJSON(file) {
         const reader = new FileReader();
         reader.onload = (e) => {
             try {
-                const json = JSON.parse(e.target.result);
-                if (!json) { reject(new Error('JSON 为空')); return; }
-                resolve(json);
+                // 只做 JSON 解析，不在这里改造结构：null、空字符串、顶层数组/字符串都是合法 JSON
+                resolve(JSON.parse(e.target.result));
             } catch (err) { reject(new Error('JSON 格式解析失败：' + err.message)); }
         };
         reader.onerror = () => reject(new Error('文件读取失败'));
