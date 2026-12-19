@@ -33,30 +33,6 @@
       </div>
     </div>
 
-    <div class="settings-section">
-      <label class="settings-label">结构类型管理</label>
-      <div style="font-size:0.75rem;color:var(--text-dim);margin-bottom:6px">定义数据中需要统一维护字段的"类型"</div>
-      <div v-for="st in structList" :key="st.id" class="settings-struct-card">
-        <div class="settings-struct-header">
-          <span class="settings-struct-id">{{ st.id }}</span>
-          <span class="settings-struct-label">{{ st.label }}</span>
-          <span class="settings-struct-match">{{ matchLabel(st) }}</span>
-          <button class="my-btn-icon" style="color:var(--accent)" @click="doDeleteStruct(st.id)">✕</button>
-        </div>
-        <div class="settings-struct-fields">
-          <span v-if="st.match.type === 'struct'" class="settings-lang-badge" style="opacity:0.7">{{ st.match.marker }} (标记)</span>
-          <span v-for="f in displayFields(st)" :key="f" class="settings-lang-badge">
-            {{ f }}
-            <button class="my-btn-icon" style="font-size:0.6rem" @click="doRemoveField(st.id, f)">✕</button>
-          </span>
-          <input class="my-input-sm" style="width:70px;font-family:var(--font-mono)" :placeholder="'新字段'" v-model="fieldInputs[st.id]" @keydown.enter="doAddField(st.id)" />
-          <button class="my-btn my-btn-sm my-btn-create" @click="doAddField(st.id)">＋</button>
-        </div>
-      </div>
-      <div style="margin-top:8px"><button class="my-btn my-btn-sm" @click="newStructOpen = true">＋ 新建结构类型</button></div>
-    </div>
-
-    <NewStructDialog v-model:visible="newStructOpen" @created="onStructCreated" />
 
     <div class="settings-section settings-section-row">
       <AppButton type="success" @click="doExport">📤 导出配置</AppButton>
@@ -68,18 +44,11 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { reactive, onMounted } from 'vue'
 import { useStoryStore } from '../../stores/storyStore.js'
 const store = useStoryStore()
 import { showAlert } from '../base/useDialog.js'
-import {
-  loadStructs, deleteStruct,
-  addStructField,
-  removeStructField
-} from '../../js/logic/logic-storyTypes.js'
-
 import AppButton from '../base/AppButton.vue'
-import NewStructDialog from '../base_reusable/NewStructDialog.vue'
 import { readConfig, writeConfig, readSchema, writeSchema } from '../../js/logic/logic-migration.js'
 
 const emit = defineEmits(['layout-reset'])
@@ -100,8 +69,7 @@ function loadSettings() {
 }
 const defaults = { theme: 'dark', fontSize: 16, labelColor: 'type' }
 const settings = reactive({ ...defaults, ...loadSettings() })
-const structList = ref(loadStructs())
-const fieldInputs = reactive({})
+
 
 function applyTheme(key) {
   const t = themes[key]
@@ -125,37 +93,6 @@ function selectTheme(key) { settings.theme = key; applyTheme(key); save() }
 function saveLabelColor() {
   document.documentElement.dataset.labelColor = settings.labelColor || 'default'
   save()
-}
-function matchLabel(st) {
-  if (st.match.type === 'struct') return `struct(${st.match.marker})`
-  return `${st.match.type}(${st.match.pattern})`
-}
-function displayFields(st) {
-  return st.fields.filter(f => st.match.type !== 'struct' || f !== st.match.marker)
-}
-function doAddField(sid) {
-  const f = fieldInputs[sid]
-  if (!f || !f.trim()) return
-  addStructField(sid, f.trim(), store.curJson)
-  store._emit()
-  structList.value = loadStructs()
-  fieldInputs[sid] = ''
-}
-function doRemoveField(sid, field) {
-  removeStructField(sid, field, store.curJson)
-  store._emit()
-  structList.value = loadStructs()
-}
-function doDeleteStruct(sid) {
-  deleteStruct(sid, store.curJson)
-  store._emit()
-  structList.value = loadStructs()
-}
-
-const newStructOpen = ref(false)
-function onStructCreated() {
-  structList.value = loadStructs()
-  store._emit()
 }
 
 function doExport(...args) {
@@ -215,7 +152,6 @@ function doImport() {
         showAlert(`导入成功！已恢复 ${c} 项配置。`)
         Object.assign(settings, { ...defaults, ...loadSettings() })
         applyTheme(settings.theme)
-        structList.value = loadStructs()
         store._emit()
       } catch { showAlert('导入失败') }
     }; r.readAsText(f); inp.value = ''

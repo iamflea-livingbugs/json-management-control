@@ -4,6 +4,7 @@
 // ==========================================
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
+import { planBatchFields, applyBatchFields as applyBatchPlan } from '../js/logic/logic-batchFields.js'
 import { createCurJson, createNodeFromTemplate, createOption, resolveTemplateContext } from '../js/logic/logic-storyTypes.js'
 import { getStatus, onStatusChange } from '../js/logic/logic-autoSave.js'
 
@@ -393,8 +394,22 @@ export const useStoryStore = defineStore('story', () => {
     _emit()
   }
 
+  // 批量字段统一应用边界：预览不写入，完整验证成功后一次提交。
+  function previewBatchFields(request) {
+    return { plan: planBatchFields(curJson.value, request), dataVersion: dataVersion.value }
+  }
+
+  function applyBatchFields(preview, options) {
+    if (preview.dataVersion !== dataVersion.value) throw new Error('计划已过期，请重新预览')
+    const next = applyBatchPlan(curJson.value, preview.plan, options)
+    if (!preview.plan.changes.length) return
+    curJson.value = next
+    _emit()
+  }
+
   // ========== 导出 ==========
   return {
+    previewBatchFields, applyBatchFields,
     // 状态
     curJson, currentPath, selectedId, dataVersion, autoSaveStatus, editorMeta,
     canUndo, canRedo,

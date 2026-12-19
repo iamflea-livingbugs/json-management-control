@@ -22,6 +22,7 @@
       </div>
 
       <div class="toolbar-group toolbar-group-tools">
+        <button class="my-btn" @click="batchFieldsOpen = true">批量字段</button>
         <button class="my-btn" @click="templateEditorOpen = true">📋 编辑模板</button>
         <button class="my-btn" title="管理字段显示名称" @click="labelManagerOpen = true">🏷️ 标签</button>
       </div>
@@ -78,6 +79,7 @@
       </div>
     </footer>
 
+    <BatchFieldsPanel v-model:visible="batchFieldsOpen" />
     <TemplateEditor v-model:visible="templateEditorOpen" />
     <LabelManager v-model:visible="labelManagerOpen" />
   </div>
@@ -106,6 +108,7 @@ import SettingsPanel from './Settings/SettingsPanel.vue'
 import StatsPanel from './layout/layout_main-area/L-side/StatsPanel.vue'
 import TemplateEditor from './base_reusable/TemplateEditor.vue'
 import LabelManager from './base_reusable/LabelManager.vue'
+import BatchFieldsPanel from './BatchFieldsPanel.vue'
 
 const VIEW_LABELS = { outline: '大纲', stats: '统计', settings: '设置' }
 const store = useStoryStore()
@@ -114,6 +117,7 @@ const sidePanelOpen = ref(true)
 const sideTitle = computed(() => VIEW_LABELS[activeView.value] || activeView.value)
 const templateEditorOpen = ref(false)
 const labelManagerOpen = ref(false)
+const batchFieldsOpen = ref(false)
 
 // 状态栏：当前选中路径（只读展示，不参与数据逻辑）
 const statusPath = computed(() => {
@@ -265,7 +269,7 @@ function applyFileName(name) {
 
 function closeSidePanel() {
   sidePanelOpen.value = false
-  activeView.value = ''
+  activeView.value = null
 }
 
 function onLayoutReset() {

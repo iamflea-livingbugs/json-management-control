@@ -161,8 +161,6 @@ export function saveTemplate(ctx, tpl) { const all = loadTemplates(); all[ctx] =
 export function createNodeFromTemplate(ctx, id) {
     const tpl = loadTemplates();
     const node = { ...(tpl[ctx] || tpl.default || {}) };
-    // 根据结构类型定义补齐缺失的字段
-    syncAllStructs(node);
     if (id !== undefined) node.id = String(id);
     return node;
 }
@@ -280,32 +278,8 @@ export function findMatchingValues(obj, structDef, currentPath = []) {
     return results;
 }
 
-/** 对一个结构类型，遍历树补齐缺失的字段 */
-export function syncStruct(obj, structDef) {
-    const matches = findMatchingValues(obj, structDef);
-    const fields = getEffectiveFields(structDef);
-    for (const { value } of matches) {
-        for (const f of fields) {
-            if (!(f in value)) value[f] = '';
-        }
-    }
-}
-
-/** 对所有结构类型遍历补齐（新增节点后调用） */
-export function syncAllStructs(obj) {
-    const structs = loadStructs();
-    for (const s of structs) {
-        syncStruct(obj, s);
-    }
-}
-
-/**
- * 向指定结构类型添加字段，并同步已匹配的所有位置
- * @param {string} structId - 类型 id
- * @param {string} field - 新字段名
- * @param {object} curJson - 当前章节数据（遍历用）
- */
-export function addStructField(structId, field, curJson) {
+/** 旧结构配置仅保存定义；文档变更必须通过批量字段预览与确认。 */
+export function addStructField(structId, field) {
     if (!field) return;
     const structs = loadStructs();
     const s = structs.find(x => x.id === structId);
@@ -316,18 +290,10 @@ export function addStructField(structId, field, curJson) {
     if (all.includes(field)) return;
     s.fields.push(field);
     saveStructs(structs);
-    if (curJson) {
-        const matches = findMatchingValues(curJson, s);
-        for (const { value } of matches) {
-            if (!(field in value)) value[field] = '';
-        }
-    }
 }
 
-/**
- * 从结构类型中移除字段，并从当前 curJson 数据中清理该字段
- */
-export function removeStructField(structId, field, curJson) {
+/** 仅从旧结构配置移除字段。 */
+export function removeStructField(structId, field) {
     const structs = loadStructs();
     const s = structs.find(x => x.id === structId);
     if (!s) return;
@@ -335,34 +301,11 @@ export function removeStructField(structId, field, curJson) {
     if (s.match.type === 'struct' && field === s.match.marker) return;
     s.fields = s.fields.filter(f => f !== field);
     saveStructs(structs);
-    // 从 curJson 数据中删除该字段
-    if (curJson) {
-        const matches = findMatchingValues(curJson, s);
-        for (const { value } of matches) {
-            if (field in value) delete value[field];
-        }
-    }
 }
 
-/**
- * 删除整个结构类型，并从当前 curJson 数据中清理所有相关字段
- */
-export function deleteStruct(structId, curJson) {
-    const structs = loadStructs();
-    const s = structs.find(x => x.id === structId);
-    if (!s) return;
-    // 先从 curJson 中清理所有字段（struct 类型的标记键不删除）
-    if (curJson) {
-        const matches = findMatchingValues(curJson, s);
-        for (const { value } of matches) {
-            for (const field of s.fields) {
-                if (s.match.type === 'struct' && field === s.match.marker) continue;
-                if (field in value) delete value[field];
-            }
-        }
-    }
-    // 再移除结构定义
-    saveStructs(structs.filter(x => x.id !== structId));
+/** 仅删除旧结构定义，不删除文档字段。 */
+export function deleteStruct(structId) {
+    saveStructs(loadStructs().filter(x => x.id !== structId));
 }
 
 // 标签管理

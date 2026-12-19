@@ -54,8 +54,7 @@
 <script setup>
 import { ref, reactive, computed, watch } from 'vue'
 import Modal from '../base/Modal.vue'
-import { useStoryStore } from '../../stores/storyStore.js'
-import { loadStructs, saveStructs, syncStruct } from '../../js/logic/logic-storyTypes.js'
+import { loadStructs, saveStructs } from '../../js/logic/logic-storyTypes.js'
 import { showAlert } from '../base/useDialog.js'
 
 const props = defineProps({
@@ -63,7 +62,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:visible'])
 
-const store = useStoryStore()
+
 
 const form = reactive({
   id: '', label: '', matchType: 'struct', marker: '', pattern: '', fieldsStr: ''
@@ -141,11 +140,6 @@ function onCreate() {
   const newStruct = { id, label, match, fields }
   structs.push(newStruct)
   saveStructs(structs)
-  // 同步到当前 chapter 数据
-  if (store.curJson) {
-    syncStruct(store.curJson, newStruct)
-    store._emit()
-  }
   emit('created', newStruct)
   onClose()
 }
