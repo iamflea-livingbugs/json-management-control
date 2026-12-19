@@ -1,21 +1,24 @@
 # JSON Management Control 通用 JSON 管理编辑器
 
-可视化编辑和管理 JSON 数据，支持多语言字段、树形结构导航、实时预览，适用于任何嵌套 JSON 的编辑场景。
+可视化编辑和管理 JSON 数据，支持树形结构导航、实时预览、撤销重做与批量字段规则，适用于任何嵌套 JSON 的编辑场景。
 
 ## 功能一览
 
 ### 核心编辑能力
 
-- **多视图编辑** — 表单视图（字段级拆分编辑）、JSON 视图（语法高亮源码编辑）、列表视图（表格化批量编辑），Tab 切换
+- **多视图编辑** — 表单视图（字段级拆分编辑）、章节视图（表格化批量编辑）、源码视图（语法高亮编辑），Tab 切换
 - **树形结构导航** — 从 JSON 根节点逐层展开，点击任意路径直接定位编辑，支持搜索筛选
-- **实时 JSON 预览** — 右侧面板实时同步高亮显示，支持格式化、语法校验
+- **实时 JSON 预览** — 右侧可收起面板实时同步高亮显示，支持格式化、语法校验、直接编辑源码
 - **路径定位联动** — 点击树节点或路径标签，预览面板自动滚动并选中对应值区域
+- **撤销 / 重做** — 表单、源码、树与章节列表的编辑和删除都可撤销；覆盖保存前记录快照，自动保存不写入历史；支持 Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y 与工具栏按钮
+- **三栏 IDE 布局** — 左侧活动栏与树面板 / 中间编辑区 / 右侧可收起预览 / 顶部三段式工具栏 / 底部状态栏（文件名、当前路径、节点类型、节点体积、自动保存状态）
 
-### 结构类型系统
+### 批量字段规则
 
-- **三种匹配方式** — 属性检测（struct）、键名通配（glob）、路径匹配（path），自动为匹配对象补齐缺失字段
-- **多语言支持** — 通过 struct 类型动态管理语言字段，添加新语言后自动补充到所有匹配对象
-- **字段标记（📋/🔧）** — 树节点旁显示模板标记，快速区分已匹配模板节点与自定义属性节点
+- **范围与筛选** — 整文档或当前路径子树；按包含字段筛选或按绝对路径段通配（`*` 匹配单段、`**` 匹配任意层）
+- **批量操作** — 补充缺失字段（JSON 默认值，不覆盖已有值）或删除字段
+- **先预览后确认** — 列出命中路径与逐项变更，删除需勾选确认；文档变化后旧预览自动过期
+- **规则保存** — 规则可命名保存；旧结构类型定义以只读 legacy 规则保留，不再隐式修改文档
 
 ### 数据操作
 
@@ -23,14 +26,14 @@
 - **属性管理** — 表单内直接新增 / 删除 / 重命名属性，数组/对象模式统一处理
 - **添加属性统一 API** — 树形面板 / 表单 / 列表三处共用 `useObjectAdd` 组合式函数，含重名检测，数组模式可选类型
 - **字段标签管理** — 双击字段名自定义显示别名，全局统一管理
-- **导入 / 导出** — 导入本地 JSON 文件，导出清洗后的纯净 JSON
+- **导入 / 导出** — 导入只解析、不改造结构（保留 null / 空对象 / 空字符串 / 顶层数组 / 顶层原始值）；保存、另存为、下载默认原样输出，「🧹 纯净版」为显式导出并先列出待删字段确认
 - **拖放导入** — 直接将 `.json` 文件拖入窗口加载
 - **自动保存** — 定时持久化到 localStorage，刷新或崩溃后自动恢复
 
 ### 界面与主题
 
-- **色彩方案** — 内置暗色 / 深海蓝 / 森林绿 / 浅色四套主题，可保存到 localStorage
-- **标签颜色模式** — 字段别名支持"跟随主题"或"按类型着色"（str 蓝 / i18n 紫 / arr 绿 / obj 橙 / num 黄 / nil 红）
+- **色彩方案** — 内置中性深色（默认）/ 深海蓝 / 森林绿 / 浅色四套主题，可保存到 localStorage
+- **标签颜色模式** — 字段别名支持"跟随主题"或"按类型着色"（字符串 / 数组 / 对象 / 数字 / null）
 - **路径面包屑** — 章节视图顶部显示当前路径，超过 3 级自动省略，悬停查看完整路径，点击复制（点号分隔，如 `content.0.text`）便于直接搜索
 - **显示列配置** — 章节列表选择可见字段，树形视图展示字段值结构（对象/数组可展开查看子键），未配置时自动显示实际字段
 - **编辑器元数据** — 文件名、标签等编辑态元数据与 JSON 数据隔离存储，不污染数据本身
@@ -42,36 +45,38 @@
 3. 浏览器打开 http://localhost:5173
 4. 点击"导入 JSON"或直接拖入 `.json` 文件加载数据
 5. 左侧树形面板逐层展开，点击节点定位编辑
-6. 中间面板 Tab 切换：表单模式编辑字段 / JSON 模式直接编辑源码 / 列表模式批量操作
-7. 右侧面板实时预览完整 JSON
-8. 右上角 ⚙️ 设置面板管理色彩方案、字体大小、语言列表、结构类型
-9. 编辑完成后：「💾 保存」写回已打开的本地文件；「另存为」存到新位置；「⬇️ 下载 JSON」下载副本
+6. 中间面板 Tab 切换：表单模式编辑字段 / 章节模式表格批量操作 / 源码模式直接编辑 JSON
+7. 右侧面板实时预览完整 JSON，可收起为竖条腾出编辑区
+8. 左侧活动栏 ⚙️ 设置视图管理色彩方案、字体大小、标签颜色模式
+9. 编辑完成后：「💾 保存」写回已打开的本地文件；「另存为」存到新位置；「⬇️ 下载 JSON」原样下载副本；「🧹 纯净版」先确认待删字段再导出
+10. 误操作可用工具栏 ↶ / ↷ 或 Ctrl+Z / Ctrl+Shift+Z 撤销重做
 
-## 结构类型系统
+## 批量字段规则
 
-结构类型（Struct System）是本编辑器的核心抽象，用于在数据树中按规则定位对象并统一维护字段。
+批量字段用于在数据树中按规则定位对象，统一补充缺失字段或删除字段。所有变更都要先预览、再确认，不会像旧「结构类型」那样在编辑时隐式修改文档。
 
-### 匹配方式
+### 范围与筛选
 
-| 方式 | 说明 | 示例 |
-|:----:|:----|:-----|
-| `struct` | 对象含有指定属性键（marker）即匹配 | marker=`zh` → `{ "zh": "...", "en": "..." }` |
-| `glob` | 键名路径匹配 Glob 通配模式 | `**.name` → 任意层级的 name 字段 |
-| `path` | 路径精确或通配匹配 | `data.*.items` |
+- **范围** — 整文档，或当前路径及其子树
+- **筛选**
+  - 包含字段 — 对象拥有指定自有键时命中
+  - 路径模式 — 按绝对路径段数组匹配，`*` 匹配单段，`**` 匹配任意层，`[]` 表示根对象；点号与斜杠保留为键名的一部分
 
-### 匹配语法（glob / path）
+### 操作
 
-- `**` — 匹配零个或多个路径段
-- `*` — 匹配任意一个路径段
-- 字面量 — 精确匹配
+| 操作 | 说明 |
+|:----:|:-----|
+| 补充缺失字段 | 字段不存在时才添加，已有值不会被覆盖；默认值需为合法 JSON |
+| 删除字段 | 删除命中对象的指定字段，预览会列出删除前的原值 |
 
-### 使用场景
+### 预览与确认
 
-- **多语言文本**（内置 i18n 类型）：匹配含 `zh` 键的对象，保证 `zh`、`en` 等语言字段存在
-- **自定义结构**：如标记特定类型的数据对象，统一添加额外控制字段
-- **通配批量维护**：对特定路径模式下的所有对象统一补齐字段
+- 预览列出命中对象路径和每一项变更（新增值 / 删除前值），此时不写入文档
+- 预览带数据版本号，文档一旦变化旧预览自动失效
+- 含删除操作时必须勾选确认才能应用；应用时一次性提交，失败不会留下部分修改
+- 规则可命名保存；旧版本保存的结构类型定义会作为只读 legacy 规则列出，可另存为新规则
 
-在 ⚙️ 设置面板 → 结构类型管理中可新建、编辑、删除结构类型，实时预览匹配效果。
+入口：顶部工具栏「批量字段」按钮（`BatchFieldsPanel.vue`）。
 
 ## 项目结构
 
@@ -83,7 +88,9 @@ json-management-control/
 ├── css/
 │   └── style.css           ← 全部样式（CSS 变量主题系统）
 ├── components/             ← Vue 组件
-│   ├── App.vue             ← 根组件，渲染整个布局
+│   ├── App.vue             ← 根组件，渲染整个布局（工具栏 / 三栏 / 状态栏 / 快捷键）
+│   ├── BatchFieldsPanel.vue ← 批量字段规则面板（预览 + 确认应用）
+│   ├── BatchFieldsPanel.test.js ← 批量字段面板组件测试
 │   ├── base/               ← 通用基础组件
 │   │   ├── Modal.vue       ← 通用模态框
 │   │   ├── ConfirmDialog.vue ← 确认对话框
@@ -96,14 +103,14 @@ json-management-control/
 │   │   ├── TemplateEditor.vue ← 模板编辑弹窗
 │   │   ├── LabelManager.vue   ← 字段标签管理弹窗
 │   │   ├── ColumnFieldNode.vue ← 显示列配置字段树（递归，顶层勾选/子键展开）
-│   │   ├── NewStructDialog.vue ← 新建结构类型弹窗
+│   │   ├── NewStructDialog.vue ← 新建结构类型弹窗（已停用，仅保留文件）
 │   │   └── useCreateDialog.js
 │   ├── Settings/
 │   │   └── SettingsPanel.vue ← 设置面板
 │   └── layout/             ← 页面布局
 │       ├── useSplitters.js ← 分隔条拖拽逻辑（composable）
 │       ├── layout_toolbar/
-│       │   └── AutoSaveIndicator.vue ← 自动保存状态指示
+│       │   └── AutoSaveIndicator.vue ← 自动保存状态指示（显示在底部状态栏）
 │       └── layout_main-area/
 │           ├── L-side/     ← 左侧（活动栏 + 树形大纲）
 │           │   ├── ActivityBar.vue
@@ -117,21 +124,25 @@ json-management-control/
 │           │   ├── FormField.vue
 │           │   ├── OptionsEditor.vue
 │           │   ├── ActionEditor.vue
-│           │   └── ChapterView.vue
-│           └── R-side/     ← 右侧（JSON 预览）
+│           │   ├── ChapterView.vue
+│           │   └── ChapterView.test.js ← 章节视图组件测试
+│           └── R-side/     ← 右侧（JSON 预览，可收起为竖条）
 │               └── PanelRight.vue
 ├── stores/
-│   ├── storyStore.js       ← Pinia 唯一数据源：数据 CRUD、路径导航、导出、变更通知（原 logic-storyStore.js 逻辑已并入）
+│   ├── storyStore.js       ← Pinia 唯一数据源：数据 CRUD、路径导航、导出、撤销/重做历史、批量字段预览/应用、变更通知
 │   └── storyStore.test.js  ← store 单元测试
 ├── js/
 │   ├── main.js             ← 入口：启动加载 + 拖放绑定 + 自动保存注册
 │   ├── logic/              ← 纯数据层（不依赖 UI）
-│   │   ├── logic-storyTypes.js   ← 数据模型、模板读写、结构类型系统
-│   │   ├── logic-storyIO.js      ← 文件导入/导出、拖放绑定
+│   │   ├── logic-storyTypes.js   ← 数据模型、模板读写、旧结构类型配置读写、字段标签
+│   │   ├── logic-storyIO.js      ← 文件导入/导出（只解析不改结构）、拖放绑定
+│   │   ├── logic-batchFields.js  ← 批量字段纯逻辑（请求校验、预览计划、应用变更）
+│   │   ├── logic-batchRules.js   ← 批量字段规则读写 + 旧结构定义转只读 legacy 规则
+│   │   ├── logic-columnConfig.js ← 章节显示列配置（按字段集签名分组存取）
 │   │   ├── logic-autoSave.js     ← 自动保存核心逻辑（防抖 + 心跳 + 状态通知）
-│   │   ├── logic-migration.js    ← localStorage 三层结构 key 定义 + 数据迁移
+│   │   ├── logic-migration.js    ← localStorage 三层结构 key（config / schema / document）读写
 │   │   ├── logic-localFile.js    ← File System Access API 本地文件打开/保存（Chromium 系）
-│   │   └── logic-localFile.test.js ← 本地文件读写单元测试
+│   │   └── *.test.js             ← 各纯逻辑模块单元测试
 ├── config/
 │   └── template-content.json     ← 默认节点/选项结构 + 模板
 ├── fonts/                       ← 字体文件（仓耳与墨 W04 + FiraCode）
@@ -148,38 +159,37 @@ json-management-control/
 
 ```
 main.js → logic/ + stores/ + components    ← 直接 import，无中转
-- logic/ 层：纯数据模型、CRUD 操作、结构类型系统、文件 IO、自动保存、数据迁移
+- logic/ 层：纯数据模型、模板、批量字段规则、显示列配置、文件 IO、自动保存
 - components/：Vue 组件，通过 Vite 编译，import logic/ 与 stores/
-- stores/：Pinia Store，应用唯一数据源（数据 CRUD、路径导航、变更通知）
+- stores/：Pinia Store，应用唯一数据源（数据 CRUD、路径导航、撤销/重做历史、变更通知）
 ```
 
 ## 架构概览
 
 当前采用 **Vue 3 + Pinia 单一数据源架构**：
 
-- **App.vue** 渲染整个布局，替代了原先的 layout.html
-- **Pinia Store**（`stores/storyStore.js`）为应用唯一数据源，集数据 CRUD、路径导航、导出、变更通知于一身
+- **App.vue** 渲染整个布局：顶部工具栏、三栏主区域、底部状态栏、全局撤销/重做快捷键
+- **Pinia Store**（`stores/storyStore.js`）为应用唯一数据源，集数据 CRUD、路径导航、导出、撤销/重做历史、变更通知于一身
+- **撤销/重做历史** — 保存每次数据变更的完整 JSON 快照（最多 50 步），相同状态不重复入栈；打开/新建文档时重置，自动保存不触发快照
+- **批量字段** — 纯逻辑层生成预览计划，store 校验 `dataVersion` 未过期后一次性应用
 - **Vue 组件** 通过 Composition API 的 `useStoryStore()` 响应式访问数据
 - **原生 JS** 与 Vue 组件共用同一个 Pinia Store，通过 `onChange()` 订阅变更通知
-- 原 `js/logic/logic-storyStore.js` 已删除，其逻辑全部并入 Pinia Store
 
 ### 数据流
 
 ```
-原生 JS / Vue 组件操作 → storyStore.xxx() → dataVersion++ / 新引用 → 响应式更新 + onChange 通知
+原生 JS / Vue 组件操作 → storyStore.xxx() → _recordHistory() 快照 + dataVersion++ / 新引用 → 响应式更新 + onChange 通知
 ```
 
 ## 持久化存储（localStorage）
 
 | Key | 用途 |
 |-----|------|
-| `storyeditor_templates` | 用户自定义模板字段（覆盖默认） |
-| `storyeditor_deleted_templates` | 已删除的默认模板键名列表 |
-| `storyeditor_template_keys` | 模板自动增长键名配置 |
-| `storyeditor_labels` | 字段显示别名 |
-| `storyeditor_settings` | 色彩方案、字体大小、标签颜色模式 |
+| `storyeditor_config` | 主题、字体大小、标签颜色模式、字段标签（labels） |
+| `storyeditor_schema` | 模板（templates / deletedTemplates / templateKeys）、旧结构类型定义（structs）、批量字段规则（batchFieldRules） |
+| `storyeditor_document` | 自动保存的当前文档（meta + data），刷新/崩溃恢复 |
 | `storyeditor_editor_meta` | 编辑器元数据（文件名等，独立于 JSON 数据） |
-| `storyeditor_structs` | 结构类型定义（匹配规则 + 字段列表） |
+| `storyeditor_chapter_cols` | 章节视图显示列配置（v2，按字段集签名分组） |
 
 ## 技术栈
 
@@ -189,10 +199,36 @@ main.js → logic/ + stores/ + components    ← 直接 import，无中转
 - Bootstrap 5 — 布局栅格/flex 工具类（仅 CSS，JS 已移除）
 - Highlight.js — JSON 语法高亮（npm 包）
 - 原生 JavaScript (ES Module) — 核心逻辑
-- CSS 变量主题系统 — 四套色彩方案
-- localStorage — 模板、标签、结构类型、设置持久化
+- CSS 变量主题系统 — 中性深色（默认）/ 深海蓝 / 森林绿 / 浅色
+- localStorage — 配置、模板、规则、文档、显示列持久化
 
 ## 改动记录
+
+### v0.19 — 批量字段规则（预览 + 确认）
+
+- [x] **新增批量字段面板**（`BatchFieldsPanel.vue`）：按范围（整文档 / 当前路径子树）和筛选（包含字段 / 路径模式 `*`、`**`）定位对象，支持「补充缺失字段」「删除字段」两类操作
+- [x] **纯逻辑层**（`logic-batchFields.js` + `logic-batchRules.js`）：请求校验、生成预览计划、应用变更；规则命名保存到 schema.batchFieldRules
+- [x] **预览与确认**：列出命中路径与逐项变更，删除需勾选确认；预览带 `dataVersion`，文档变化后自动失效；应用一次性提交
+- [x] **旧结构类型改为只读 legacy 规则**：设置面板移除「结构类型管理」；`syncStruct` / `syncAllStructs` 等隐式改文档逻辑删除，增删结构字段不再触碰文档
+- [x] **store 边界**：新增 `previewBatchFields` / `applyBatchFields`，走 `_emit()` 自动并入撤销历史
+- [x] 新增批量字段逻辑、规则、面板组件测试
+
+### v0.18 — 数据安全修复 + G1 三栏 IDE 布局落地
+
+- [x] **撤销 / 重做**：表单、源码、树与章节列表的编辑和删除都可撤销；覆盖保存前记录快照（`markSavePoint`），自动保存不写入历史；工具栏 ↶ / ↷ 按钮 + Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y
+- [x] **导入只解析不改造结构**：保留 null、空对象、空字符串、顶层数组、顶层原始值，不再强制补 meta/content 与 AVG 字段
+- [x] **保存 / 另存为 / 下载默认原样输出**；「🧹 纯净版」改为显式导出，先列出待删字段（空字符串 / null / 空对象）并确认
+- [x] **修复**：ChapterView 数组含 null 时渲染崩溃；顶层原始值在表单中无法编辑（空路径直接写根）
+- [x] **G1 三栏 IDE 布局**：左侧树 / 中间编辑区（表单·章节·源码）/ 右侧可收起预览 / 底部状态栏显示当前节点类型与体积 / 顶部三段式工具栏
+- [x] **默认主题改为中性深色**，深海蓝、森林绿、浅色三套主题保留
+- [x] 新增 ChapterView、logic-storyIO 回归测试与 storyStore 历史快照测试
+
+### v0.17 — 回归通用 JSON 编辑器
+
+- [x] **移除 i18n 概念**：删除 `getI18nMarker` / `getLanguages` / `isI18nObj`、语言管理区块及 speaker/text 的语言特判
+- [x] **显示列配置按字段集签名分组**（`logic-columnConfig.js`，v2 格式 + 模式前缀），导入结构不同的 JSON 自动显示全部字段，旧格式忽略
+- [x] **章节视图对象模式**修正为「属性 | 值」表格，修复进入单个对象后显示列弹窗只剩嵌套子键的问题
+- [x] 删除 `runMigration` 迁移代码与若干死代码
 
 ### v0.16 — 章节视图显示列完善 + 显示列配置树形化
 
@@ -352,7 +388,6 @@ main.js → logic/ + stores/ + components    ← 直接 import，无中转
 
 ### 🔴 高优先级
 
-- **撤销 / 重做（Undo/Redo）** — 操作历史栈，支持 Ctrl+Z / Ctrl+Shift+Z，任何编辑操作可逆
 - **数据校验与 Schema 支持** — 导入 JSON Schema 进行校验，必填字段检测、类型检查、引用完整性验证
 
 ### 🟡 中优先级
