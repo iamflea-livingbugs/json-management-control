@@ -106,7 +106,7 @@
                   {{ Array.isArray(node) ? `[ ${node.length} 项 ]` : `{ ${Object.keys(node).length} 个属性 }` }}
                 </span>
                 <!-- 原始值：直接编辑（数字串自动转数字） -->
-                <input v-else class="chapter-cell-input chapter-simple-input" :value="String(node)"
+                <input v-else class="chapter-cell-input chapter-simple-input" :value="displayValue([...currentPath, rowKey], node)"
                   @change="event => updatePropertyValue(rowKey, event.target.value)" />
               </div>
             </template>
@@ -126,7 +126,7 @@
                 <!-- 展开模式：纯对象按实际键渲染子字段输入框 -->
                 <template v-if="isExpandColumn(column) && isPlainObject(node?.[column])">
                   <input v-for="subKey in expandKeys(column)" :key="column + '.' + subKey"
-                    class="chapter-cell-input chapter-sub-input" :value="node?.[column]?.[subKey] ?? ''"
+                    class="chapter-cell-input chapter-sub-input" :value="displayValue([...currentPath, rowKey, column, subKey], node?.[column]?.[subKey])"
                     :placeholder="subKey"
                     @change="event => updateSubField(rowKey, column, subKey, event.target.value)" />
                 </template>
@@ -141,7 +141,7 @@
                 </span>
 
                 <!-- 普通字段：文本或数字输入框 -->
-                <input v-else class="chapter-cell-input chapter-simple-input" :value="String(node?.[column])"
+                <input v-else class="chapter-cell-input chapter-simple-input" :value="displayValue([...currentPath, rowKey, column], node?.[column])"
                   @change="event => updateSimpleField(rowKey, column, event.target.value)" />
               </div>
             </template>
@@ -473,6 +473,18 @@ function speakerName(node) {
   return node?.speaker || ''
 }
 
+/**
+ * 单元格展示值：超精度数字优先显示导入时的原始字面量
+ */
+function displayValue(path, value) {
+  if (value === null || value === undefined) return ''
+  if (typeof value === 'number') {
+    const literal = storyStore.getNumberLiteral(path)
+    if (literal !== null) return literal
+  }
+  return String(value)
+}
+
 // ============================================================
 // 说话人颜色生成（基于名称哈希）
 // ============================================================
@@ -557,14 +569,18 @@ function updateSimpleField(rowKey, field, value) {
   const dataPath = [...currentPath.value, isArrayMode.value ? parseInt(rowKey) : rowKey, field]
   const finalValue = /^\d+$/.test(value) && !isNaN(value) ? Number(value) : value
   storyStore.setByPath(dataPath, finalValue)
+  // 数字输入保留原始字面量，导出超精度整数不丢位
+  if (typeof finalValue === 'number') storyStore.setNumberLiteral(dataPath, value)
 }
 
 /**
  * 对象模式：直接更新某属性的值（路径即 当前路径 + 属性名；数字串自动转数字）
  */
 function updatePropertyValue(rowKey, value) {
+  const dataPath = [...currentPath.value, rowKey]
   const finalValue = /^\d+$/.test(value) && !isNaN(value) ? Number(value) : value
-  storyStore.setByPath([...currentPath.value, rowKey], finalValue)
+  storyStore.setByPath(dataPath, finalValue)
+  if (typeof finalValue === 'number') storyStore.setNumberLiteral(dataPath, value)
 }
 
 /**

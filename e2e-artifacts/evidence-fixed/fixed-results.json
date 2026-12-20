@@ -1,0 +1,69 @@
+{
+  "label": "fixed",
+  "baseUrl": "http://127.0.0.1:4173/json-management-control/",
+  "startedAt": "2026-12-20T08:15:02.070Z",
+  "cases": [
+    {
+      "bug": "1 保存写错文件",
+      "steps": [
+        "点击「导入 JSON」，FSA 桩返回 A.json：true"
+      ],
+      "handleAfterImport": 0,
+      "writes": [],
+      "writesToA": [],
+      "dialogText": "当前未关联本地文件。请先「📥 导入 JSON」打开文件，或用「另存为」保存到新位置。",
+      "pass": true,
+      "expect": "A.json 写入次数为 0，并提示「当前未关联本地文件」",
+      "actual": "A.json 写入 0 次；提示：当前未关联本地文件。请先「📥 导入 JSON」打开文件，或用「另存为」保存到新位置。"
+    },
+    {
+      "bug": "2 自动保存兜底失效",
+      "steps": [
+        "编辑 meta.name 后 10 秒内导航刷新"
+      ],
+      "storageAfterReload": "{\"meta\":{\"version\":1,\"fileName\":\"A.json\",\"savedAt\":1797754508804,\"displayTime\":\"2026/12/20 16:15:08\"},\"data\":{\"meta\":{\"name\":\"编辑后名称\"},\"content\":[{\"id\":\"0\",\"speaker\":\"甲\",\"text\":\"原始文本\"}]},\"rawNumbers\":[]}",
+      "restorePrompt": "检测到未保存的编辑数据：\n文件：A.json\n最后编辑时间：2026/12/20 16:15:08\n\n是否恢复？",
+      "savedName": "编辑后名称",
+      "restoredInputValue": "编辑后名称",
+      "pass": true,
+      "expect": "localStorage 有存档且恢复后 meta.name = 编辑后名称",
+      "actual": "localStorage=有，savedName=编辑后名称，restored=编辑后名称"
+    },
+    {
+      "bug": "3 大整数被静默改写",
+      "steps": [],
+      "hugeInput": "12345678901234567890",
+      "downloaded": "{\n    \"huge\": 12345678901234567890,\n    \"negative\": -98765432109876543210,\n    \"decimal\": 0.123456789012345678901234567890,\n    \"sci\": 1.234567890123456789e+30,\n    \"nested\": [\n        {\n            \"id\": 9007199254740993\n        }\n    ],\n    \"safe\": 42\n}",
+      "exact": {
+        "huge": true,
+        "negative": true,
+        "decimal": true,
+        "sci": true,
+        "nested": true,
+        "safeNumber": true
+      },
+      "pass": true,
+      "expect": "表单显示与下载文件都保留原始数字字面量",
+      "actual": "输入框=12345678901234567890；{\"huge\":true,\"negative\":true,\"decimal\":true,\"sci\":true,\"nested\":true,\"safeNumber\":true}"
+    },
+    {
+      "bug": "4 键名 XSS",
+      "steps": [],
+      "clicked": true,
+      "xss": 0,
+      "imgCount": 0,
+      "dialogText": "字段「<img src=x onerror=\"window.__xss=1\">」将保存为模板。输入模板名称：",
+      "dialogHasImg": 0,
+      "pass": true,
+      "expect": "window.__xss 保持 0，页面与弹窗都没有 img 节点，恶意键名按文本显示",
+      "actual": "xss=0, img=0, dialogImg=0, text=字段「<img src=x onerror=\"window.__xss=1\">」将保存为模板。输入模板名称："
+    }
+  ],
+  "consoleErrors": [
+    {
+      "where": "http://127.0.0.1:4173/json-management-control/",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    }
+  ],
+  "finishedAt": "2026-12-20T08:15:15.720Z"
+}

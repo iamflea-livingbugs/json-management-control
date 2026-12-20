@@ -1,0 +1,1626 @@
+diff --git a/components/App.fileHandle.test.js b/components/App.fileHandle.test.js
+new file mode 100644
+index 0000000..983fe61
+--- /dev/null
++++ b/components/App.fileHandle.test.js
+@@ -0,0 +1,144 @@
++// ==========================================
++// App.fileHandle.test.js — 保存写错文件的回归测试
++// 场景：导入 A.json → 新建空白 / 导入其他文件 / 另存为
++// 断言：文件句柄必须与当前文档一致，保存绝不能写回上一个文件
++// ==========================================
++import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
++import { mount, flushPromises } from '@vue/test-utils'
++import { createPinia, setActivePinia } from 'pinia'
++import App from './App.vue'
++import {
++  setCurrentFileHandle, clearCurrentFileHandle, getCurrentFileHandle
++} from '../js/logic/logic-localFile.js'
++
++function makeHandle(name = 'A.json', content = '{"meta":{"name":"A"}}') {
++  const written = []
++  return {
++    name,
++    written,
++    async getFile() {
++      return { name, text: async () => content }
++    },
++    async queryPermission() { return 'granted' },
++    async createWritable() {
++      return {
++        write: async (data) => { written.push(data) },
++        close: async () => {}
++      }
++    }
++  }
++}
++
++/** 点击「新建 JSON」→ 选择空白文档 */
++async function createBlankDocument(wrapper) {
++  await wrapper.find('#btn-add-node').trigger('click')
++  await flushPromises()
++  const cards = document.body.querySelectorAll('.create-choice-card')
++  expect(cards.length).toBeGreaterThan(0)
++  cards[0].click()
++  await flushPromises()
++}
++
++beforeEach(async () => {
++  localStorage.clear()
++  clearCurrentFileHandle()
++  delete window.showOpenFilePicker
++  delete window.showSaveFilePicker
++  setActivePinia(createPinia())
++})
++
++afterEach(() => {
++  clearCurrentFileHandle()
++  document.body.innerHTML = ''
++})
++
++describe('文件句柄与当前文档一致', () => {
++  it('回归：导入 A.json 后新建空白文档，保存不得写回 A.json', async () => {
++    const handleA = makeHandle('A.json')
++    setCurrentFileHandle(handleA)
++
++    const wrapper = mount(App, { global: { plugins: [createPinia()] } })
++    await flushPromises()
++
++    await createBlankDocument(wrapper)
++    expect(getCurrentFileHandle()).toBeNull()
++
++    await wrapper.find('#btn-save').trigger('click')
++    await flushPromises()
++
++    // 关键：A.json 一个字节都不应被写入
++    expect(handleA.written).toHaveLength(0)
++    // 并给出明确提示（未关联本地文件）
++    expect(document.body.textContent).toContain('当前未关联本地文件')
++
++    wrapper.unmount()
++  })
++
++  it('导入新文件后句柄切换到新文件', async () => {
++    const handleA = makeHandle('A.json')
++    const handleB = makeHandle('B.json', '{"meta":{"name":"B"}}')
++    setCurrentFileHandle(handleA)
++    window.showOpenFilePicker = vi.fn().mockResolvedValue([handleB])
++
++    const wrapper = mount(App, { global: { plugins: [createPinia()] } })
++    await flushPromises()
++
++    await wrapper.find('#btn-import').trigger('click')
++    await flushPromises()
++
++    expect(getCurrentFileHandle()).toBe(handleB)
++    expect(wrapper.find('#curjson-name').element.value).toBe('B')
++
++    await wrapper.find('#btn-save').trigger('click')
++    await flushPromises()
++    expect(handleB.written.length).toBe(1)
++    expect(handleA.written).toHaveLength(0)
++
++    wrapper.unmount()
++  })
++
++  it('另存为后句柄指向新文件，后续保存写新文件', async () => {
++    const handleA = makeHandle('A.json')
++    const handleC = makeHandle('C.json')
++    setCurrentFileHandle(handleA)
++    window.showOpenFilePicker = vi.fn()
++    window.showSaveFilePicker = vi.fn().mockResolvedValue(handleC)
++
++    const wrapper = mount(App, { global: { plugins: [createPinia()] } })
++    await flushPromises()
++
++    await wrapper.find('#btn-save-as').trigger('click')
++    await flushPromises()
++    expect(getCurrentFileHandle()).toBe(handleC)
++
++    await wrapper.find('#btn-save').trigger('click')
++    await flushPromises()
++    // 另存为写一次，随后「保存」再写一次，两次都写新文件 C
++    expect(handleC.written.length).toBe(2)
++    expect(handleA.written).toHaveLength(0)
++
++    wrapper.unmount()
++  })
++
++  it('新建空白后另存为，句柄绑定新文档', async () => {
++    const handleA = makeHandle('A.json')
++    const handleC = makeHandle('C.json')
++    setCurrentFileHandle(handleA)
++    window.showOpenFilePicker = vi.fn()
++    window.showSaveFilePicker = vi.fn().mockResolvedValue(handleC)
++
++    const wrapper = mount(App, { global: { plugins: [createPinia()] } })
++    await flushPromises()
++
++    await createBlankDocument(wrapper)
++    await wrapper.find('#btn-save-as').trigger('click')
++    await flushPromises()
++
++    expect(getCurrentFileHandle()).toBe(handleC)
++    // 另存内容应为空白文档，而不是 A 的内容
++    expect(handleC.written[0]).toBe('{}')
++    expect(handleA.written).toHaveLength(0)
++
++    wrapper.unmount()
++  })
++})
+diff --git a/components/App.vue b/components/App.vue
+index 01155ad..99bff0b 100644
+--- a/components/App.vue
++++ b/components/App.vue
+@@ -89,13 +89,13 @@
+ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+ import { useStoryStore } from '../stores/storyStore.js'
+ import { createCurJson, createBlankCurJson } from '../js/logic/logic-storyTypes.js'
+-import { exportJSON, importJSON } from '../js/logic/logic-storyIO.js'
++import { exportJSONText, importJSONLossless } from '../js/logic/logic-storyIO.js'
+ import { setFileName } from '../js/logic/logic-autoSave.js'
+ import { showAlert, showConfirm } from './base/useDialog.js'
+ import { showCreateDialog } from './base_reusable/useCreateDialog.js'
+ import {
+-  openLocalJsonFile, saveLocalJsonFile, saveLocalJsonFileAs,
+-  getCurrentFileHandle, isFileSystemAccessSupported
++  openLocalJsonFile, writeLocalJsonText, saveLocalJsonTextAs,
++  getCurrentFileHandle, clearCurrentFileHandle, isFileSystemAccessSupported
+ } from '../js/logic/logic-localFile.js'
+ import ActivityBar from './layout/layout_main-area/L-side/ActivityBar.vue'
+ import AutoSaveIndicator from './layout/layout_toolbar/AutoSaveIndicator.vue'
+@@ -165,16 +165,17 @@ function onCreate() {
+   showCreateDialog({
+     title: '新建章节',
+     blankDesc: '仅返回 {}，不添加任何字段',
+-    onBlank: () => store.newCurJson(createBlankCurJson()),
+-    onTemplate: () => store.loadCurJson(createCurJson())
++    // 新建文档不再对应任何本地文件：清掉旧句柄，避免「保存」写回上一个文件
++    onBlank: () => { clearCurrentFileHandle(); store.newCurJson(createBlankCurJson()) },
++    onTemplate: () => { clearCurrentFileHandle(); store.loadCurJson(createCurJson()) }
+   })
+ }
+ 
+ async function onImport() {
+   if (isFileSystemAccessSupported()) {
+     try {
+-      const { json, name } = await openLocalJsonFile()
+-      store.loadCurJson(json)
++      const { json, name, rawNumbers } = await openLocalJsonFile()
++      store.loadCurJson(json, rawNumbers)
+       applyFileName(name.replace(/\.json$/i, ''))
+       showAlert(`已打开本地文件：${name}。编辑后用「💾 保存」写回原文件，或用「另存为」保存到新位置。`)
+     } catch (err) {
+@@ -182,7 +183,7 @@ async function onImport() {
+       showAlert(err?.message || '打开文件失败')
+     }
+   } else {
+-    // 降级：传统文件选择器
++    // 降级：传统文件选择器，没有可写回的句柄
+     const input = document.createElement('input')
+     input.type = 'file'
+     input.accept = '.json'
+@@ -190,8 +191,9 @@ async function onImport() {
+       const file = input.files[0]
+       if (!file) return
+       try {
+-        const json = await importJSON(file)
+-        store.loadCurJson(json)
++        const { json, rawNumbers } = await importJSONLossless(file)
++        clearCurrentFileHandle()
++        store.loadCurJson(json, rawNumbers)
+         applyFileName(file.name.replace(/\.json$/i, ''))
+       } catch (err) {
+         showAlert(err?.message || '打开文件失败')
+@@ -211,7 +213,7 @@ async function onSave() {
+   try {
+     // 写回文件前保留当前数据快照，覆盖保存后仍可撤销回退
+     store.markSavePoint()
+-    await saveLocalJsonFile(handle, store.toRawJSON())
++    await writeLocalJsonText(handle, store.toRawJSONText())
+     showAlert(`已保存到：${handle.name}`)
+   } catch (err) {
+     if (err?.name === 'AbortError') return // 用户取消
+@@ -221,14 +223,14 @@ async function onSave() {
+ 
+ async function onSaveAs() {
+   store.markSavePoint()
+-  const data = store.toRawJSON()
++  const text = store.toRawJSONText()
+   const name = store.getCurJsonName() + '.json'
+   if (!isFileSystemAccessSupported()) {
+-    exportJSON(data, name)
++    exportJSONText(text, name)
+     return
+   }
+   try {
+-    await saveLocalJsonFileAs(data, name)
++    await saveLocalJsonTextAs(text, name)
+     showAlert('已另存为本地文件。后续「💾 保存」将直接写回该文件。')
+   } catch (err) {
+     if (err?.name === 'AbortError') return // 用户取消
+@@ -236,9 +238,9 @@ async function onSaveAs() {
+   }
+ }
+ 
+-// 默认原样下载：保留空字符串、null、空对象等原始字段
++// 默认原样下载：保留空字符串、null、空对象等原始字段，大数字按原始字面量输出
+ function onDownload() {
+-  exportJSON(store.toRawJSON(), store.getCurJsonName() + '.json')
++  exportJSONText(store.toRawJSONText(), store.getCurJsonName() + '.json')
+ }
+ 
+ // 显式「导出纯净版」：先列出将被删除的字段，用户确认后才导出
+@@ -257,7 +259,7 @@ async function onDownloadClean() {
+     showAlert('当前数据在纯净版规则下会被完全清空（顶层为 null 或空字符串），已取消导出。')
+     return
+   }
+-  exportJSON(clean, store.getCurJsonName() + '.clean.json')
++  exportJSONText(store.toCleanJSONText(), store.getCurJsonName() + '.clean.json')
+ }
+ 
+ // 打开本地文件后同步文件名（store / 自动保存）
+diff --git a/components/base/useDialog.js b/components/base/useDialog.js
+index 612b7ce..b6e3c8a 100644
+--- a/components/base/useDialog.js
++++ b/components/base/useDialog.js
+@@ -6,14 +6,11 @@
+ import { createApp, h, ref, nextTick } from 'vue'
+ import Modal from './Modal.vue'
+ 
+-function esc(str) {
+-  if (!str) return ''
+-  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+-}
+-
+ /**
+  * 动态弹窗基础函数
+- * @param {object} opts - { title, bodyHTML, width, onMount }
++ * @param {object} opts - { title, renderBody, width, onMount }
++ * 注意：不再支持 bodyHTML —— 任何文案都通过 renderBody 的文本节点渲染，
++ * 避免把 JSON 键名/值拼进 innerHTML 造成脚本执行。
+  * @returns {Promise<any>}
+  */
+ function createDialog(opts) {
+@@ -39,7 +36,7 @@ function createDialog(opts) {
+                 resolve
+               })
+             }
+-            return opts.bodyHTML ? h('div', { innerHTML: opts.bodyHTML }) : null
++            return null
+           },
+           footer: () => {
+             const buttons = opts.buttons || []
+@@ -109,7 +106,7 @@ export { createDialog }
+ export function showAlert(msg) {
+   return createDialog({
+     title: '提示',
+-    bodyHTML: `<div class="my-modal-msg">${esc(msg)}</div>`,
++    renderBody: ({ h }) => h('div', { class: 'my-modal-msg' }, String(msg ?? '')),
+     buttons: [{ label: '确定', primary: true, value: undefined }]
+   })
+ }
+@@ -120,7 +117,7 @@ export function showAlert(msg) {
+ export function showConfirm(msg) {
+   return createDialog({
+     title: '确认',
+-    bodyHTML: `<div class="my-modal-msg">${esc(msg)}</div>`,
++    renderBody: ({ h }) => h('div', { class: 'my-modal-msg' }, String(msg ?? '')),
+     buttons: [
+       { label: '取消', value: false },
+       { label: '确定', primary: true, value: true }
+diff --git a/components/layout/layout_main-area/L-side/TreeNode.vue b/components/layout/layout_main-area/L-side/TreeNode.vue
+index 809ef30..7cd3680 100644
+--- a/components/layout/layout_main-area/L-side/TreeNode.vue
++++ b/components/layout/layout_main-area/L-side/TreeNode.vue
+@@ -115,7 +115,12 @@ const summary = computed(() => {
+   if (v === null) return 'null'
+   if (v === undefined) return 'undefined'
+   if (typeof v === 'string') return v.slice(0, 50)
+-  if (typeof v === 'number' || typeof v === 'boolean') return String(v)
++  if (typeof v === 'number') {
++    // 超精度数字显示导入时的原始字面量
++    const literal = storyStore.getNumberLiteral(props.path)
++    return literal !== null ? literal : String(v)
++  }
++  if (typeof v === 'boolean') return String(v)
+   if (Array.isArray(v)) return `[ ${v.length} 项 ]`
+   if (typeof v === 'object') return `{ ${Object.keys(v).length} 个属性 }`
+   return ''
+diff --git a/components/layout/layout_main-area/M-side/ChapterView.vue b/components/layout/layout_main-area/M-side/ChapterView.vue
+index a6ce8e2..cd34d1b 100644
+--- a/components/layout/layout_main-area/M-side/ChapterView.vue
++++ b/components/layout/layout_main-area/M-side/ChapterView.vue
+@@ -106,7 +106,7 @@
+                   {{ Array.isArray(node) ? `[ ${node.length} 项 ]` : `{ ${Object.keys(node).length} 个属性 }` }}
+                 </span>
+                 <!-- 原始值：直接编辑（数字串自动转数字） -->
+-                <input v-else class="chapter-cell-input chapter-simple-input" :value="String(node)"
++                <input v-else class="chapter-cell-input chapter-simple-input" :value="displayValue([...currentPath, rowKey], node)"
+                   @change="event => updatePropertyValue(rowKey, event.target.value)" />
+               </div>
+             </template>
+@@ -126,7 +126,7 @@
+                 <!-- 展开模式：纯对象按实际键渲染子字段输入框 -->
+                 <template v-if="isExpandColumn(column) && isPlainObject(node?.[column])">
+                   <input v-for="subKey in expandKeys(column)" :key="column + '.' + subKey"
+-                    class="chapter-cell-input chapter-sub-input" :value="node?.[column]?.[subKey] ?? ''"
++                    class="chapter-cell-input chapter-sub-input" :value="displayValue([...currentPath, rowKey, column, subKey], node?.[column]?.[subKey])"
+                     :placeholder="subKey"
+                     @change="event => updateSubField(rowKey, column, subKey, event.target.value)" />
+                 </template>
+@@ -141,7 +141,7 @@
+                 </span>
+ 
+                 <!-- 普通字段：文本或数字输入框 -->
+-                <input v-else class="chapter-cell-input chapter-simple-input" :value="String(node?.[column])"
++                <input v-else class="chapter-cell-input chapter-simple-input" :value="displayValue([...currentPath, rowKey, column], node?.[column])"
+                   @change="event => updateSimpleField(rowKey, column, event.target.value)" />
+               </div>
+             </template>
+@@ -473,6 +473,18 @@ function speakerName(node) {
+   return node?.speaker || ''
+ }
+ 
++/**
++ * 单元格展示值：超精度数字优先显示导入时的原始字面量
++ */
++function displayValue(path, value) {
++  if (value === null || value === undefined) return ''
++  if (typeof value === 'number') {
++    const literal = storyStore.getNumberLiteral(path)
++    if (literal !== null) return literal
++  }
++  return String(value)
++}
++
+ // ============================================================
+ // 说话人颜色生成（基于名称哈希）
+ // ============================================================
+@@ -557,14 +569,18 @@ function updateSimpleField(rowKey, field, value) {
+   const dataPath = [...currentPath.value, isArrayMode.value ? parseInt(rowKey) : rowKey, field]
+   const finalValue = /^\d+$/.test(value) && !isNaN(value) ? Number(value) : value
+   storyStore.setByPath(dataPath, finalValue)
++  // 数字输入保留原始字面量，导出超精度整数不丢位
++  if (typeof finalValue === 'number') storyStore.setNumberLiteral(dataPath, value)
+ }
+ 
+ /**
+  * 对象模式：直接更新某属性的值（路径即 当前路径 + 属性名；数字串自动转数字）
+  */
+ function updatePropertyValue(rowKey, value) {
++  const dataPath = [...currentPath.value, rowKey]
+   const finalValue = /^\d+$/.test(value) && !isNaN(value) ? Number(value) : value
+-  storyStore.setByPath([...currentPath.value, rowKey], finalValue)
++  storyStore.setByPath(dataPath, finalValue)
++  if (typeof finalValue === 'number') storyStore.setNumberLiteral(dataPath, value)
+ }
+ 
+ /**
+diff --git a/components/layout/layout_main-area/M-side/FormField.vue b/components/layout/layout_main-area/M-side/FormField.vue
+index 021e9b4..e25ece3 100644
+--- a/components/layout/layout_main-area/M-side/FormField.vue
++++ b/components/layout/layout_main-area/M-side/FormField.vue
+@@ -132,9 +132,17 @@ const rowClass = computed(() => {
+   return ''
+ })
+ 
++const fullPath = computed(() => [...props.parentPath, props.keyName])
++
+ const stringValue = computed(() => {
+   const val = v.value
+-  return val === null || val === undefined ? '' : String(val)
++  if (val === null || val === undefined) return ''
++  // 超精度数字优先显示原始字面量，避免显示成四舍五入后的近似值
++  if (typeof val === 'number') {
++    const literal = storyStore.getNumberLiteral(fullPath.value)
++    if (literal !== null) return literal
++  }
++  return String(val)
+ })
+ 
+ const summary = computed(() => {
+@@ -147,10 +155,12 @@ const summary = computed(() => {
+ // ---- 普通值更新 ----
+ // 保持原有类型：数字字段输入数字串时转回 number，避免类型被悄悄改成字符串
+ function updateValue(newVal) {
+-  const path = [...props.parentPath, props.keyName]
++  const path = fullPath.value
+   const isNumber = typeLabel.value === 'num'
+   const finalVal = isNumber ? Number(newVal) : newVal
+   storyStore.setByPath(path, finalVal)
++  // 数字输入保留原始字面量（如超 2^53 的整数），导出时无损
++  if (isNumber) storyStore.setNumberLiteral(path, newVal)
+ }
+ 
+ // ---- 跳转 ----
+@@ -183,11 +193,17 @@ async function saveFieldAsTemplate() {
+ 
+   const name = await createDialog({
+     title: '保存字段为模板',
+-    bodyHTML: `
+-      <div style="margin-bottom:8px">字段「${props.keyName}」将保存为模板。输入模板名称：</div>
+-      <input id="tpl-name-input" class="my-input" value="${props.keyName}_tpl"
+-        style="width:100%" placeholder="模板名称" />
+-    `,
++    // 用 renderBody 构造 DOM：键名只作为文本节点，绝不能拼进 HTML
++    renderBody: ({ h }) => h('div', [
++      h('div', { style: 'margin-bottom:8px' }, `字段「${props.keyName}」将保存为模板。输入模板名称：`),
++      h('input', {
++        id: 'tpl-name-input',
++        class: 'my-input',
++        value: `${props.keyName}_tpl`,
++        style: 'width:100%',
++        placeholder: '模板名称'
++      })
++    ]),
+     focusSelector: '#tpl-name-input',
+     buttons: [
+       { label: '取消', value: null },
+diff --git a/components/layout/layout_main-area/M-side/JsonEditor.vue b/components/layout/layout_main-area/M-side/JsonEditor.vue
+index 67c9ad5..b361221 100644
+--- a/components/layout/layout_main-area/M-side/JsonEditor.vue
++++ b/components/layout/layout_main-area/M-side/JsonEditor.vue
+@@ -21,6 +21,7 @@
+ import { ref, watch, nextTick } from 'vue'
+ import hljs from 'highlight.js'
+ import { useStoryStore } from '../../../../stores/storyStore.js'
++import { parseLosslessText } from '../../../../js/logic/logic-lossless-json.js'
+ 
+ const storyStore = useStoryStore()
+ 
+@@ -38,8 +39,8 @@ function applyHighlight(text) {
+ }
+ 
+ function renderJSON() {
+-  const val = storyStore.getByPath(storyStore.currentPath || [])
+-  const jsonStr = JSON.stringify(val, null, 4)
++  // 用无损序列化：超精度数字显示原始字面量，而不是近似值
++  const jsonStr = storyStore.toRawJSONText(storyStore.currentPath || [])
+   if (editor.value && document.activeElement !== editor.value) {
+     editor.value.value = jsonStr
+     applyHighlight(jsonStr)
+@@ -79,9 +80,9 @@ function onKeydown(e) {
+ 
+ function onBlur() {
+   try {
+-    const parsed = JSON.parse(editor.value.value)
++    const parsed = parseLosslessText(editor.value.value)
+     // 空路径（[]）表示编辑整个 JSON 根节点，setByPath 支持空路径直接写根
+-    storyStore.setByPath([...(storyStore.currentPath || [])], parsed)
++    storyStore.setByPathLossless([...(storyStore.currentPath || [])], parsed.value, parsed.rawNumbers)
+   } catch (_) { /* input 已显示错误 */ }
+ }
+ </script>
+diff --git a/components/layout/layout_main-area/M-side/PanelCenter.vue b/components/layout/layout_main-area/M-side/PanelCenter.vue
+index c07996a..e1195df 100644
+--- a/components/layout/layout_main-area/M-side/PanelCenter.vue
++++ b/components/layout/layout_main-area/M-side/PanelCenter.vue
+@@ -72,11 +72,17 @@ async function saveCurrentAsTemplate() {
+ 
+   const name = await createDialog({
+     title: '保存为模板',
+-    bodyHTML: `
+-      <div style="margin-bottom:8px">路径「${currentPath.value.join(' → ') || '(root)'}」将保存为模板。输入模板名称：</div>
+-      <input id="tpl-name-input" class="my-input" value="${defaultName}"
+-        style="width:100%" placeholder="模板名称" />
+-    `,
++    // 用 renderBody 构造 DOM：路径来自 JSON 键名，只能作为文本，不能拼 HTML
++    renderBody: ({ h }) => h('div', [
++      h('div', { style: 'margin-bottom:8px' }, `路径「${currentPath.value.join(' → ') || '(root)'}」将保存为模板。输入模板名称：`),
++      h('input', {
++        id: 'tpl-name-input',
++        class: 'my-input',
++        value: defaultName,
++        style: 'width:100%',
++        placeholder: '模板名称'
++      })
++    ]),
+     focusSelector: '#tpl-name-input',
+     buttons: [
+       { label: '取消', value: null },
+diff --git a/components/layout/layout_main-area/R-side/PanelRight.vue b/components/layout/layout_main-area/R-side/PanelRight.vue
+index d21e273..d689784 100644
+--- a/components/layout/layout_main-area/R-side/PanelRight.vue
++++ b/components/layout/layout_main-area/R-side/PanelRight.vue
+@@ -31,6 +31,7 @@
+ import { ref, watch, nextTick } from 'vue'
+ import hljs from 'highlight.js'
+ import { useStoryStore } from '../../../../stores/storyStore.js'
++import { parseLosslessText } from '../../../../js/logic/logic-lossless-json.js'
+ 
+ const storyStore = useStoryStore()
+ 
+@@ -64,8 +65,8 @@ function hideError() {
+ 
+ // ---- 渲染 JSON ----
+ function renderJSON() {
+-  const val = storyStore.getByPath(storyStore.currentPath || [])
+-  const jsonStr = JSON.stringify(val, null, 4)
++  // 无损序列化：超精度数字显示原始字面量
++  const jsonStr = storyStore.toRawJSONText(storyStore.currentPath || [])
+   if (editor.value && document.activeElement !== editor.value) {
+     editor.value.value = jsonStr
+     applyHighlight(jsonStr)
+@@ -80,8 +81,8 @@ function scrollToPath() {
+   if (path.length === 0) { el.scrollTop = 0; el.scrollLeft = 0; return }
+   const val = storyStore.getByPath(path)
+   if (!val) return
+-  const jsonStr = JSON.stringify(val, null, 4)
+-  const fullStr = JSON.stringify(storyStore.getByPath([]), null, 4)
++  const jsonStr = storyStore.toRawJSONText(path)
++  const fullStr = storyStore.toRawJSONText([])
+   const idx = fullStr.indexOf(jsonStr)
+   if (idx === -1) return
+   const before = fullStr.substring(0, idx)
+@@ -131,29 +132,39 @@ function onKeydown(e) {
+ 
+ function onBlur() {
+   try {
+-    const parsed = JSON.parse(editor.value.value)
+-    const formatted = JSON.stringify(parsed, null, 4)
++    const parsed = parseLosslessText(editor.value.value)
++    const path = storyStore.currentPath
++    if (path && path.length > 0) {
++      storyStore.setByPathLossless([...path], parsed.value, parsed.rawNumbers)
++    } else if (parsed.value && typeof parsed.value === 'object' && !Array.isArray(parsed.value)) {
++      storyStore.setByPathLossless([], parsed.value, parsed.rawNumbers)
++    } else {
++      showError('根节点必须是对象 {}')
++      return
++    }
++    const formatted = storyStore.toRawJSONText(path)
+     editor.value.value = formatted
+     applyHighlight(formatted)
+     hideError()
+-    const path = storyStore.currentPath
+-    if (path && path.length > 0) storyStore.setByPath([...path], parsed)
+-    else if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) storyStore.setByPath([], parsed)
+-    else showError('根节点必须是对象 {}')
+   } catch (e) { showError(e.message) }
+ }
+ 
+ function formatJSON() {
+   try {
+-    const parsed = JSON.parse(editor.value.value)
+-    const formatted = JSON.stringify(parsed, null, 4)
++    const parsed = parseLosslessText(editor.value.value)
++    const path = storyStore.currentPath
++    if (path && path.length > 0) {
++      storyStore.setByPathLossless([...path], parsed.value, parsed.rawNumbers)
++    } else if (parsed.value && typeof parsed.value === 'object' && !Array.isArray(parsed.value)) {
++      storyStore.setByPathLossless([], parsed.value, parsed.rawNumbers)
++    } else {
++      showError('根节点必须是对象 {}')
++      return
++    }
++    const formatted = storyStore.toRawJSONText(path)
+     editor.value.value = formatted
+     applyHighlight(formatted)
+     hideError()
+-    const path = storyStore.currentPath
+-    if (path && path.length > 0) storyStore.setByPath([...path], parsed)
+-    else if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) storyStore.setByPath([], parsed)
+-    else showError('根节点必须是对象 {}')
+   } catch (e) { showError(e.message) }
+ }
+ </script>
+diff --git a/components/xss.test.js b/components/xss.test.js
+new file mode 100644
+index 0000000..758339c
+--- /dev/null
++++ b/components/xss.test.js
+@@ -0,0 +1,142 @@
++// ==========================================
++// xss.test.js — JSON 内容进入 DOM 的注入回归测试
++// 覆盖：恶意键名 / 字符串值 / 字段名在树、表单、章节、模板、源码视图与弹窗中
++// 要求：任何来自 JSON 的字符串都只能作为文本，不得生成可执行节点
++// ==========================================
++import { describe, it, expect, beforeEach, afterEach } from 'vitest'
++import { mount } from '@vue/test-utils'
++import { nextTick } from 'vue'
++import { createPinia, setActivePinia } from 'pinia'
++import { useStoryStore } from '../stores/storyStore.js'
++import FormField from './layout/layout_main-area/M-side/FormField.vue'
++import ChapterView from './layout/layout_main-area/M-side/ChapterView.vue'
++import JsonEditor from './layout/layout_main-area/M-side/JsonEditor.vue'
++import PanelCenter from './layout/layout_main-area/M-side/PanelCenter.vue'
++import OutlineView from './layout/layout_main-area/L-side/OutlineView.vue'
++import TemplateTree from './base_reusable/TemplateTree.vue'
++
++const EVIL_KEY = '<img src=x onerror="window.__xss=1">'
++const EVIL_VALUE = '<img src=x onerror="window.__xss=2">'
++
++let pinia
++
++beforeEach(() => {
++  localStorage.clear()
++  pinia = createPinia()
++  setActivePinia(pinia)
++  window.__xss = undefined
++  document.body.innerHTML = ''
++})
++
++afterEach(() => {
++  document.body.innerHTML = ''
++  delete window.__xss
++})
++
++function mountWithPinia(comp, options = {}) {
++  return mount(comp, { global: { plugins: [pinia] }, ...options })
++}
++
++describe('键名 XSS：存为模板弹窗', () => {
++  it('字段「保存为模板」弹窗不把恶意键名当 HTML 执行', async () => {
++    const wrapper = mountWithPinia(FormField, {
++      props: { keyName: EVIL_KEY, value: 1, parentPath: ['content', '0'] }
++    })
++    await wrapper.find('button[title="保存为模板"]').trigger('click')
++    await nextTick()
++
++    expect(document.body.querySelector('img')).toBeNull()
++    expect(window.__xss).toBeUndefined()
++    // 恶意键名应作为纯文本出现在提示里
++    expect(document.body.textContent).toContain(EVIL_KEY)
++    // 输入框默认值也不能被截断/注入
++    expect(document.querySelector('#tpl-name-input').value).toBe(EVIL_KEY + '_tpl')
++    wrapper.unmount()
++  })
++
++  it('「存为模板」弹窗中恶意路径不执行', async () => {
++    const store = useStoryStore()
++    store.loadCurJson({ content: { [EVIL_KEY]: { a: 1 } } })
++    store.selectPath(['content', EVIL_KEY])
++
++    const wrapper = mountWithPinia(PanelCenter)
++    await nextTick()
++    await wrapper.find('button[title="将当前数据保存为模板"]').trigger('click')
++    await nextTick()
++
++    expect(document.body.querySelector('img')).toBeNull()
++    expect(window.__xss).toBeUndefined()
++    wrapper.unmount()
++  })
++})
++
++describe('树 / 表单 / 章节 / 模板视图只按文本渲染', () => {
++  it('树视图：恶意键名与字符串值不生成节点', async () => {
++    const store = useStoryStore()
++    store.loadCurJson({ [EVIL_KEY]: EVIL_VALUE })
++    const wrapper = mountWithPinia(OutlineView)
++    await nextTick()
++
++    expect(wrapper.element.querySelector('img')).toBeNull()
++    const keys = wrapper.findAll('.tree-key').map(n => n.text())
++    expect(keys).toContain(EVIL_KEY)
++    const summaries = wrapper.findAll('.tree-summary').map(n => n.text())
++    expect(summaries).toContain(EVIL_VALUE)
++    wrapper.unmount()
++  })
++
++  it('表单视图：恶意字段名作为文本显示', async () => {
++    const wrapper = mountWithPinia(FormField, {
++      props: { keyName: EVIL_KEY, value: EVIL_VALUE, parentPath: ['content', '0'] }
++    })
++    await nextTick()
++
++    expect(wrapper.element.querySelector('img')).toBeNull()
++    expect(wrapper.find('.field-label').text()).toContain(EVIL_KEY)
++    expect(wrapper.find('input.my-form-field').element.value).toBe(EVIL_VALUE)
++    wrapper.unmount()
++  })
++
++  it('章节视图：恶意键名与值不生成节点', async () => {
++    const store = useStoryStore()
++    store.loadCurJson({ content: { [EVIL_KEY]: EVIL_VALUE } })
++    store.selectPath(['content'])
++    const wrapper = mountWithPinia(ChapterView)
++    await nextTick()
++
++    expect(wrapper.element.querySelector('img')).toBeNull()
++    expect(wrapper.find('.chapter-key-label').text()).toBe(EVIL_KEY)
++    expect(wrapper.find('.chapter-simple-input').element.value).toBe(EVIL_VALUE)
++    wrapper.unmount()
++  })
++
++  it('模板视图：恶意模板名与标签不生成节点', async () => {
++    const groups = {
++      '分类': [{ key: EVIL_KEY, cfg: { label: EVIL_KEY, description: EVIL_VALUE } }]
++    }
++    const wrapper = mountWithPinia(TemplateTree, { props: { groups } })
++    await nextTick()
++
++    expect(wrapper.element.querySelector('img')).toBeNull()
++    expect(wrapper.text()).toContain(EVIL_KEY)
++    wrapper.unmount()
++  })
++})
++
++describe('源码视图高亮不引入可执行节点', () => {
++  it('JsonEditor 对恶意键名/值只做转义高亮', async () => {
++    const store = useStoryStore()
++    store.loadCurJson({ [EVIL_KEY]: EVIL_VALUE })
++    const wrapper = mountWithPinia(JsonEditor, { attachTo: document.body })
++    // 触发一次数据版本变化，确保 renderJSON 执行
++    store.selectPath([])
++    await nextTick()
++    await nextTick()
++
++    expect(wrapper.find('pre').element.querySelector('img')).toBeNull()
++    // 源码是高亮后的 JSON 文本（内部引号已转义），只要求原始标签以文本形式存在
++    expect(wrapper.find('pre').text()).toContain('<img src=x onerror=')
++    expect(window.__xss).toBeUndefined()
++    wrapper.unmount()
++  })
++})
+diff --git a/js/logic/logic-autoSave.js b/js/logic/logic-autoSave.js
+index e2e7396..4d80696 100644
+--- a/js/logic/logic-autoSave.js
++++ b/js/logic/logic-autoSave.js
+@@ -44,6 +44,12 @@ export function onStatusChange(fn) {
+ 
+ // ---- 核心保存逻辑 ----
+ 
++/** 读取 store 的真实数据版本号（Pinia setup store 暴露的是 dataVersion） */
++function dataVersionOf(store) {
++  const v = store?.dataVersion;
++  return typeof v === 'number' ? v : 0;
++}
++
+ function performSave() {
+   if (!_storeRef) return;
+   setStatus(Status.SAVING);
+@@ -52,6 +58,10 @@ function performSave() {
+     const curJson = _storeRef.curJson;
+     if (!curJson) { setStatus(Status.IDLE); return; }
+ 
++    // 超精度数字的原始字面量一并存档，恢复后导出仍无损
++    const raw = _storeRef.rawNumbers;
++    const rawNumbers = raw instanceof Map ? [...raw] : [];
++
+     const data = {
+       meta: {
+         version: 1,
+@@ -59,18 +69,19 @@ function performSave() {
+         savedAt: Date.now(),
+         displayTime: new Date().toLocaleString('zh-CN')
+       },
+-      data: JSON.parse(JSON.stringify(curJson))
++      data: JSON.parse(JSON.stringify(curJson)),
++      rawNumbers
+     };
+ 
+     writeDocument(data);
+-    _savedVersion = _storeRef._dataVersion;
++    _savedVersion = dataVersionOf(_storeRef);
+ 
+     setStatus(Status.SAVED);
+ 
+     // 3 秒后自动回到 IDLE（仅当版本没再变化时）
+     clearTimeout(_debounceTimer);
+     _debounceTimer = setTimeout(() => {
+-      if (_storeRef && _storeRef._dataVersion === _savedVersion) {
++      if (dataVersionOf(_storeRef) === _savedVersion) {
+         setStatus(Status.IDLE);
+       }
+     }, 3000);
+@@ -95,7 +106,7 @@ export function notifyChange() {
+ 
+ function heartbeat() {
+   if (!_storeRef) return;
+-  const currentVersion = _storeRef._dataVersion;
++  const currentVersion = dataVersionOf(_storeRef);
+   if (currentVersion > _savedVersion) {
+     performSave();
+   }
+@@ -106,18 +117,19 @@ function heartbeat() {
+ export function start(store, fileName = '') {
+   _storeRef = store;
+   _fileName = fileName;
+-  _savedVersion = store._dataVersion;
++  _savedVersion = dataVersionOf(store);
+ 
+   // 兜底定时器
+   clearInterval(_heartbeatTimer);
+   _heartbeatTimer = setInterval(heartbeat, HEARTBEAT_MS);
+ 
+-  // beforeunload 立即保存
++  // beforeunload 立即保存（先移除旧监听，重复 start 不会叠加）
++  window.removeEventListener('beforeunload', onBeforeUnload);
+   window.addEventListener('beforeunload', onBeforeUnload);
+ }
+ 
+ function onBeforeUnload() {
+-  if (_storeRef && _storeRef._dataVersion > _savedVersion) {
++  if (_storeRef && dataVersionOf(_storeRef) > _savedVersion) {
+     performSave();
+   }
+ }
+diff --git a/js/logic/logic-autoSave.test.js b/js/logic/logic-autoSave.test.js
+new file mode 100644
+index 0000000..2784733
+--- /dev/null
++++ b/js/logic/logic-autoSave.test.js
+@@ -0,0 +1,90 @@
++// ==========================================
++// logic-autoSave.test.js — 自动保存兜底回归测试
++// 覆盖：编辑后 10 秒内刷新立即写盘、防抖写盘、心跳兜底、恢复数据
++// ==========================================
++import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
++import {
++  start, notifyChange, hasSavedDocument, getSavedDocument, discardSavedDocument
++} from './logic-autoSave.js'
++import { DOCUMENT_KEY } from './logic-migration.js'
++
++/**
++ * 构造最小 store 桩：dataVersion 是 Pinia setup store 真实暴露的字段。
++ * 修复前逻辑读取不存在的 _dataVersion，所有版本比较都失效。
++ */
++function makeStore(data = {}) {
++  return { curJson: data, dataVersion: 0, rawNumbers: new Map() }
++}
++
++function readSaved() {
++  const raw = localStorage.getItem(DOCUMENT_KEY)
++  return raw ? JSON.parse(raw) : null
++}
++
++beforeEach(() => {
++  vi.useFakeTimers()
++  localStorage.clear()
++  discardSavedDocument()
++})
++
++afterEach(() => {
++  vi.useRealTimers()
++})
++
++describe('编辑后保存', () => {
++  it('回归：编辑后 10 秒内刷新（beforeunload）立即写入 localStorage', () => {
++    const store = makeStore({ a: 1 })
++    start(store)
++
++    // 模拟一次真实编辑
++    store.curJson = { a: 2 }
++    store.dataVersion++
++
++    // 防抖还没到 10 秒就刷新页面
++    window.dispatchEvent(new Event('beforeunload'))
++
++    const saved = readSaved()
++    expect(saved).not.toBeNull()
++    expect(saved.data).toEqual({ a: 2 })
++  })
++
++  it('防抖 10 秒后写入 localStorage', () => {
++    const store = makeStore({ a: 1 })
++    start(store)
++
++    store.curJson = { a: 3 }
++    store.dataVersion++
++    notifyChange()
++
++    expect(readSaved()).toBeNull()
++    vi.advanceTimersByTime(10000)
++
++    expect(readSaved().data).toEqual({ a: 3 })
++  })
++
++  it('心跳 60 秒兜底：未触发防抖也能补写', () => {
++    const store = makeStore({ a: 1 })
++    start(store)
++
++    store.curJson = { a: 4 }
++    store.dataVersion++
++    vi.advanceTimersByTime(60000)
++
++    expect(readSaved().data).toEqual({ a: 4 })
++  })
++
++  it('刷新后可读回并识别为待恢复文档', () => {
++    const store = makeStore({ a: 1 })
++    start(store)
++
++    store.curJson = { meta: { name: '编辑后' }, content: [{ id: '0' }] }
++    store.dataVersion++
++    window.dispatchEvent(new Event('beforeunload'))
++
++    expect(hasSavedDocument()).toBe(true)
++    const saved = getSavedDocument()
++    expect(saved.data).toEqual({ meta: { name: '编辑后' }, content: [{ id: '0' }] })
++    expect(saved.meta.fileName).toBeTruthy()
++    expect(saved.meta.displayTime).toBeTruthy()
++  })
++})
+diff --git a/js/logic/logic-localFile.js b/js/logic/logic-localFile.js
+index 303138b..eb89e1f 100644
+--- a/js/logic/logic-localFile.js
++++ b/js/logic/logic-localFile.js
+@@ -4,6 +4,7 @@
+ // 让浏览器内直接打开/保存磁盘 .json 文件（Chromium 系支持）
+ // 不支持时由调用方降级为传统 input[type=file] + 下载
+ // ==========================================
++import { parseLosslessText } from './logic-lossless-json.js'
+ 
+ // 当前会话内关联的本地文件句柄（页面刷新后权限失效，需重新打开）
+ let _currentHandle = null
+@@ -26,22 +27,22 @@ export function clearCurrentFileHandle() { _currentHandle = null }
+ 
+ /**
+  * 打开本地 .json 文件（系统文件选择器）
+- * 成功返回 { json, name, handle }，并记住句柄供后续直接写回
++ * 成功返回 { json, rawNumbers, name, handle }，并记住句柄供后续直接写回
+  * 用户取消时抛出 name === 'AbortError' 的异常
+  */
+ export async function openLocalJsonFile() {
+   if (!isFileSystemAccessSupported()) throw new Error('当前浏览器不支持 File System Access API')
+   const [handle] = await window.showOpenFilePicker(JSON_PICKER_OPTS)
+   const file = await handle.getFile()
+-  let json
+-  try { json = JSON.parse(await file.text()) }
++  let parsed
++  try { parsed = parseLosslessText(await file.text()) }
+   catch (err) { throw new Error('JSON 格式解析失败：' + err.message) }
+   _currentHandle = handle
+-  return { json, name: file.name, handle }
++  return { json: parsed.value, rawNumbers: parsed.rawNumbers, name: file.name, handle }
+ }
+ 
+-/** 将 JSON 写回指定句柄对应的文件 */
+-export async function saveLocalJsonFile(handle, json) {
++/** 把已序列化好的 JSON 文本写回指定句柄对应的文件 */
++export async function writeLocalJsonText(handle, text) {
+   if (!handle) throw new Error('无关联的本地文件')
+   // 刷新后权限可能被回收，写前重新请求读写权限
+   const perm = typeof handle.queryPermission === 'function'
+@@ -53,16 +54,25 @@ export async function saveLocalJsonFile(handle, json) {
+     }
+   }
+   const writable = await handle.createWritable()
+-  await writable.write(JSON.stringify(json, null, 4))
++  await writable.write(text)
+   await writable.close()
+   return true
+ }
+ 
++/** 将 JSON 写回指定句柄对应的文件 */
++export async function saveLocalJsonFile(handle, json) {
++  return writeLocalJsonText(handle, JSON.stringify(json, null, 4))
++}
++
+ /** 另存为本地 .json 文件（系统保存对话框），成功后记住新句柄 */
+-export async function saveLocalJsonFileAs(json, suggestedName) {
++export async function saveLocalJsonTextAs(text, suggestedName) {
+   if (!isFileSystemAccessSupported()) throw new Error('当前浏览器不支持 File System Access API')
+   const handle = await window.showSaveFilePicker({ ...JSON_PICKER_OPTS, suggestedName })
+-  await saveLocalJsonFile(handle, json)
++  await writeLocalJsonText(handle, text)
+   _currentHandle = handle
+   return handle
+ }
++
++export async function saveLocalJsonFileAs(json, suggestedName) {
++  return saveLocalJsonTextAs(JSON.stringify(json, null, 4), suggestedName)
++}
+diff --git a/js/logic/logic-lossless-json.js b/js/logic/logic-lossless-json.js
+new file mode 100644
+index 0000000..f2adfec
+--- /dev/null
++++ b/js/logic/logic-lossless-json.js
+@@ -0,0 +1,217 @@
++// ==========================================
++// logic-lossless-json.js — 无损 JSON 数字解析 / 序列化
++// 纯逻辑层，不依赖 UI
++//
++// 背景：JSON.parse 把数字转成 IEEE-754 双精度，超过 2^53 的整数
++// 或有效位过多的小数会被静默改写。这里不改内存中的数据类型
++// （普通数字仍是 number、结构仍是对象/数组），而是在解析时记录
++// 「失去精度的原始字面量」，导出时若该路径的值没有被改动，
++// 就写回原始字面量，实现无损往返。
++// ==========================================
++
++// 路径编码分隔符：用不可能出现在 JSON 键里的控制字符
++const PATH_SEP = '\u0000'
++
++/** 把路径数组编码为 Map 的键（转义反斜杠与分隔符，避免键名碰撞） */
++export function encodePath(path) {
++    return (path || [])
++        .map(seg => String(seg).replace(/\\/g, '\\\\').replace(/\u0000/g, '\\0'))
++        .join(PATH_SEP)
++}
++
++/** 把子树的相对路径拼到父路径后面 */
++export function joinRawPath(prefixPath, subKey) {
++    if (!prefixPath || prefixPath.length === 0) return subKey
++    return encodePath(prefixPath) + PATH_SEP + subKey
++}
++
++/** 是否为合法的 JSON 数字字面量（用于表单输入校验） */
++export function isJsonNumberLiteral(str) {
++    return typeof str === 'string' && /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(str.trim())
++}
++
++/**
++ * 把数字字面量归一化为不带指数、无多余前导/末尾零的十进制字符串。
++ * 用于判断「原始字面量」与「双精度值」是否等价：
++ * 等价说明没有丢精度，无需保留原始字面量。
++ */
++function canonicalNumber(str) {
++    const m = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(String(str).trim())
++    if (!m) return null
++    const sign = m[1] === '-' ? '-' : ''
++    const intPart = m[2] || ''
++    const fracPart = m[3] || ''
++    if (!intPart && !fracPart) return null
++
++    let digits = intPart + fracPart
++    let point = intPart.length + (m[4] ? parseInt(m[4], 10) : 0)
++
++    // 去掉前导零，同时修正小数点位置
++    let lead = 0
++    while (lead < digits.length && digits[lead] === '0') lead++
++    if (lead === digits.length) return sign ? '-0' : '0'
++    digits = digits.slice(lead)
++    point -= lead
++
++    // 去掉小数部分末尾的零
++    let end = digits.length
++    while (end > point && digits[end - 1] === '0') end--
++    digits = digits.slice(0, end)
++
++    let out
++    if (point <= 0) out = '0.' + '0'.repeat(-point) + digits
++    else if (point >= digits.length) out = digits + '0'.repeat(point - digits.length)
++    else out = digits.slice(0, point) + '.' + digits.slice(point)
++
++    out = out.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')
++    return sign + out
++}
++
++/**
++ * 扫描已通过 JSON.parse 校验的文本，按路径回调每个数字字面量。
++ * 只做词法遍历，不构建值；字符串按键名解析以支持转义。
++ */
++function scanNumbers(text, onNumber) {
++    let i = 0
++    const len = text.length
++
++    function skipWs() {
++        while (i < len && (text[i] === ' ' || text[i] === '\t' || text[i] === '\n' || text[i] === '\r')) i++
++    }
++
++    function skipString() {
++        i++ // 跳过起始引号
++        while (i < len) {
++            const ch = text[i]
++            if (ch === '\\') { i += 2; continue }
++            i++
++            if (ch === '"') return
++        }
++    }
++
++    function parseValue(path) {
++        skipWs()
++        const ch = text[i]
++        if (ch === '{') {
++            i++
++            skipWs()
++            if (text[i] === '}') { i++; return }
++            while (i < len) {
++                skipWs()
++                const keyStart = i
++                skipString()
++                const key = JSON.parse(text.slice(keyStart, i))
++                skipWs()
++                i++ // 跳过冒号
++                parseValue([...path, key])
++                skipWs()
++                if (text[i] === ',') { i++; continue }
++                i++ // 跳过 }
++                return
++            }
++            return
++        }
++        if (ch === '[') {
++            i++
++            skipWs()
++            if (text[i] === ']') { i++; return }
++            let index = 0
++            while (i < len) {
++                parseValue([...path, String(index++)])
++                skipWs()
++                if (text[i] === ',') { i++; continue }
++                i++ // 跳过 ]
++                return
++            }
++            return
++        }
++        if (ch === '"') { skipString(); return }
++        if (text.startsWith('true', i)) { i += 4; return }
++        if (text.startsWith('false', i)) { i += 5; return }
++        if (text.startsWith('null', i)) { i += 4; return }
++        const m = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(text.slice(i))
++        if (!m) throw new SyntaxError('JSON 数字解析失败，位置 ' + i)
++        onNumber(path, m[0])
++        i += m[0].length
++    }
++
++    parseValue([])
++}
++
++/**
++ * 解析 JSON 文本，同时返回失去精度的数字字面量映射。
++ * @returns {{ value: any, rawNumbers: Map<string, string> }}
++ */
++export function parseLosslessText(text) {
++    // 先用标准 JSON.parse：错误信息、结构、类型都与原行为一致
++    const value = JSON.parse(text)
++    const rawNumbers = new Map()
++    scanNumbers(text, (path, token) => {
++        const parsed = Number(token)
++        const tokenCanon = canonicalNumber(token)
++        const valueCanon = Number.isFinite(parsed) ? canonicalNumber(String(parsed)) : null
++        // 字面量与双精度值不等价 → 该位置有精度损失，记录原始文本
++        if (tokenCanon !== null && tokenCanon !== valueCanon) {
++            rawNumbers.set(encodePath(path), token)
++        }
++    })
++    return { value, rawNumbers }
++}
++
++/**
++ * 从完整字面量映射中截取某个子树（用于「源码视图只展示当前路径」）。
++ */
++export function subRawNumbers(rawNumbers, prefixPath) {
++    if (!rawNumbers || rawNumbers.size === 0) return rawNumbers
++    if (!prefixPath || prefixPath.length === 0) return rawNumbers
++    const prefix = encodePath(prefixPath)
++    const out = new Map()
++    for (const [key, literal] of rawNumbers) {
++        if (key === prefix) out.set('', literal)
++        else if (key.startsWith(prefix + PATH_SEP)) out.set(key.slice(prefix.length + 1), literal)
++    }
++    return out
++}
++
++/**
++ * 序列化 JSON，保持与 JSON.stringify(value, null, 4) 相同的排版。
++ * 遇到记录过原始字面量、且当前值未被改动的数字，写回原始字面量。
++ */
++export function stringifyLossless(value, rawNumbers, indent = 4) {
++    const gap = ' '.repeat(indent)
++
++    function write(val, path, currentIndent) {
++        if (val === null) return 'null'
++        const type = typeof val
++        if (type === 'string') return JSON.stringify(val)
++        if (type === 'number') {
++            if (rawNumbers && rawNumbers.size > 0) {
++                const literal = rawNumbers.get(encodePath(path))
++                // 仅当值仍等于该字面量解析结果时才写原始文本，避免改动后写错
++                if (literal !== undefined && Number(literal) === val) return literal
++            }
++            return JSON.stringify(val)
++        }
++        if (type === 'boolean') return val ? 'true' : 'false'
++        if (type !== 'object') return 'null' // undefined / function 等按 JSON 规则丢弃
++
++        const nextIndent = currentIndent + gap
++        if (Array.isArray(val)) {
++            if (val.length === 0) return '[]'
++            const items = val.map((item, index) =>
++                nextIndent + write(item, [...path, String(index)], nextIndent)
++            )
++            return '[\n' + items.join(',\n') + '\n' + currentIndent + ']'
++        }
++
++        const parts = []
++        for (const key of Object.keys(val)) {
++            if (val[key] === undefined) continue
++            parts.push(nextIndent + JSON.stringify(key) + ': ' + write(val[key], [...path, key], nextIndent))
++        }
++        if (parts.length === 0) return '{}'
++        return '{\n' + parts.join(',\n') + '\n' + currentIndent + '}'
++    }
++
++    return write(value, [], '')
++}
+diff --git a/js/logic/logic-lossless-json.test.js b/js/logic/logic-lossless-json.test.js
+new file mode 100644
+index 0000000..704bf5c
+--- /dev/null
++++ b/js/logic/logic-lossless-json.test.js
+@@ -0,0 +1,74 @@
++// ==========================================
++// logic-lossless-json.test.js — 大整数无损往返回归测试
++// 覆盖：超 2^53 整数、负数、小数、科学计数法、嵌套位置、普通数字类型
++// ==========================================
++import { describe, it, expect, beforeEach } from 'vitest'
++import { parseLosslessText, stringifyLossless } from './logic-lossless-json.js'
++import { importJSONLossless } from './logic-storyIO.js'
++
++/** 解析文本并原样导出（4 空格缩进） */
++function roundTrip(text) {
++  const { value, rawNumbers } = parseLosslessText(text)
++  return { value, text: stringifyLossless(value, rawNumbers) }
++}
++
++describe('parseLosslessText / stringifyLossless 无损往返', () => {
++  it('超过 2^53 的整数：导出仍是原始字面量', () => {
++    const { value, text } = roundTrip('{"n":12345678901234567890}')
++    expect(text).toBe('{\n    "n": 12345678901234567890\n}')
++    // 内存里仍是 number，结构类型不变
++    expect(typeof value.n).toBe('number')
++  })
++
++  it('负数大整数保持符号与精度', () => {
++    const { value, text } = roundTrip('{"n":-98765432109876543210}')
++    expect(text).toBe('{\n    "n": -98765432109876543210\n}')
++    expect(typeof value.n).toBe('number')
++  })
++
++  it('高精度小数不丢尾数', () => {
++    const raw = '0.123456789012345678901234567890'
++    const { text } = roundTrip(`{"n":${raw}}`)
++    expect(text).toBe(`{\n    "n": ${raw}\n}`)
++  })
++
++  it('科学计数法：数值等价，精度丢失时保留原始字面量', () => {
++    // 1.25e-7 是精确可表示值，导出按 JS 规范形式即可
++    const normal = roundTrip('{"n":1.25e-7}')
++    expect(Number(JSON.parse(normal.text).n)).toBe(1.25e-7)
++
++    // 超出双精度有效位的科学计数法必须原样保留
++    const lossy = roundTrip('{"n":1.234567890123456789e+30}')
++    expect(lossy.text).toBe('{\n    "n": 1.234567890123456789e+30\n}')
++  })
++
++  it('嵌套位置（数组套对象）也不丢精度', () => {
++    const { text } = roundTrip('{"content":[{"id":9007199254740993},{"id":-9007199254740993}]}')
++    expect(text).toBe('{\n    "content": [\n        {\n            "id": 9007199254740993\n        },\n        {\n            "id": -9007199254740993\n        }\n    ]\n}')
++  })
++
++  it('普通数字仍是 number，输出与 JSON.stringify 一致', () => {
++    const { value, text } = roundTrip('{"a":42,"b":3.14,"c":true,"d":"文本"}')
++    expect(typeof value.a).toBe('number')
++    expect(typeof value.b).toBe('number')
++    expect(text).toBe(JSON.stringify({ a: 42, b: 3.14, c: true, d: '文本' }, null, 4))
++  })
++
++  it('重复出现的大整数按各自路径分别保留', () => {
++    const { text } = roundTrip('{"a":12345678901234567890,"b":{"a":12345678901234567890}}')
++    expect(text.match(/12345678901234567890/g)).toHaveLength(2)
++  })
++
++  it('非法 JSON 与 JSON.parse 一样抛错', () => {
++    expect(() => parseLosslessText('{ 非法')).toThrow()
++  })
++})
++
++describe('importJSONLossless', () => {
++  it('返回解析值与原始数字字面量映射', async () => {
++    const file = new File(['{"n":12345678901234567890}'], 'big.json', { type: 'application/json' })
++    const { json, rawNumbers } = await importJSONLossless(file)
++    expect(typeof json.n).toBe('number')
++    expect(stringifyLossless(json, rawNumbers)).toBe('{\n    "n": 12345678901234567890\n}')
++  })
++})
+diff --git a/js/logic/logic-storyIO.js b/js/logic/logic-storyIO.js
+index 64c05b2..6f1eaad 100644
+--- a/js/logic/logic-storyIO.js
++++ b/js/logic/logic-storyIO.js
+@@ -2,14 +2,20 @@
+ // storyIO.js — JSON 文件导入 / 导出
+ // 纯逻辑层，不依赖 UI
+ // ==========================================
++import { parseLosslessText } from './logic-lossless-json.js';
+ 
+-export function importJSON(file) {
++/**
++ * 读取文件并解析，同时保留超精度数字的原始字面量。
++ * @returns {Promise<{json: any, rawNumbers: Map<string,string>}>}
++ */
++export function importJSONLossless(file) {
+     return new Promise((resolve, reject) => {
+         const reader = new FileReader();
+         reader.onload = (e) => {
+             try {
+                 // 只做 JSON 解析，不在这里改造结构：null、空字符串、顶层数组/字符串都是合法 JSON
+-                resolve(JSON.parse(e.target.result));
++                const parsed = parseLosslessText(e.target.result);
++                resolve({ json: parsed.value, rawNumbers: parsed.rawNumbers });
+             } catch (err) { reject(new Error('JSON 格式解析失败：' + err.message)); }
+         };
+         reader.onerror = () => reject(new Error('文件读取失败'));
+@@ -17,14 +23,24 @@ export function importJSON(file) {
+     });
+ }
+ 
+-export function exportJSON(json, filename = 'curjson.json') {
+-    const blob = new Blob([JSON.stringify(json, null, 4)], { type: 'application/json' });
++/** 兼容旧调用：只返回解析后的值（大数字在内存中为 number） */
++export async function importJSON(file) {
++    return (await importJSONLossless(file)).json;
++}
++
++/** 直接下载已序列化好的 JSON 文本（保留原始数字字面量） */
++export function exportJSONText(text, filename = 'curjson.json') {
++    const blob = new Blob([text], { type: 'application/json' });
+     const a = document.createElement('a');
+     a.href = URL.createObjectURL(blob);
+     a.download = filename;
+     a.click();
+ }
+ 
++export function exportJSON(json, filename = 'curjson.json') {
++    exportJSONText(JSON.stringify(json, null, 4), filename);
++}
++
+ export function setupDropZone(el, onLoad, onError) {
+     el.addEventListener('dragover', (e) => { e.preventDefault(); el.classList.add('drop-active'); });
+     el.addEventListener('dragleave', () => el.classList.remove('drop-active'));
+@@ -33,6 +49,6 @@ export function setupDropZone(el, onLoad, onError) {
+         el.classList.remove('drop-active');
+         const file = e.dataTransfer.files[0];
+         if (!file || !file.name.endsWith('.json')) { if (onError) onError('请拖入 .json 文件'); return; }
+-        importJSON(file).then(onLoad).catch(err => { if (onError) onError(err.message); });
++        importJSONLossless(file).then(onLoad).catch(err => { if (onError) onError(err.message); });
+     });
+ }
+diff --git a/js/main.js b/js/main.js
+index 5d7f0c3..09db06a 100644
+--- a/js/main.js
++++ b/js/main.js
+@@ -10,6 +10,8 @@ import { useStoryStore } from '../stores/storyStore.js';
+ import { loadContentConfig } from './logic/logic-storyTypes.js';
+ import * as io from './logic/logic-storyIO.js';
+ import { start, notifyChange, hasSavedDocument, getSavedDocument, discardSavedDocument, setFileName } from './logic/logic-autoSave.js';
++import { parseLosslessText } from './logic/logic-lossless-json.js';
++import { clearCurrentFileHandle } from './logic/logic-localFile.js';
+ import { showAlert, showConfirm } from '../components/base/useDialog.js';
+ import 'bootstrap/dist/css/bootstrap.min.css';
+ import '../css/style.css';
+@@ -32,7 +34,9 @@ app.mount('#app');
+         const time = saved?.meta?.displayTime || '未知';
+         const ok = await showConfirm('检测到未保存的编辑数据：\n文件：' + fileName + '\n最后编辑时间：' + time + '\n\n是否恢复？');
+         if (ok) {
+-            store().loadCurJson(saved.data);
++            // 恢复时一并恢复超精度数字的原始字面量
++            const rawMap = Array.isArray(saved.rawNumbers) ? new Map(saved.rawNumbers) : null;
++            store().loadCurJson(saved.data, rawMap);
+             store().setCurJsonName(fileName.replace(/\.json$/i, ''));
+             const input = document.querySelector('#curjson-name');
+             if (input) input.value = store().getCurJsonName();
+@@ -49,8 +53,10 @@ loadContentConfig().then(() => {
+ });
+ 
+ // step 3: 拖放功能——拖入 .json 文件到窗口任意位置即可加载
+-io.setupDropZone(document.body, json => {
+-    store().loadCurJson(json);
++// 拖入新文件等同导入：解除原文件句柄，避免保存写回上一个文件
++io.setupDropZone(document.body, ({ json, rawNumbers }) => {
++    clearCurrentFileHandle();
++    store().loadCurJson(json, rawNumbers);
+     updateFileName(json);
+ }, (msg) => showAlert(msg));
+ 
+@@ -73,10 +79,12 @@ const params = new URLSearchParams(window.location.search);
+ const sampleUrl = params.get('load');
+ if (sampleUrl) {
+     fetch(sampleUrl)
+-        .then(r => r.json())
+-        .then(json => {
+-            store().loadCurJson(json);
+-            updateFileName(json);
++        .then(r => r.text())
++        .then(text => {
++            const { value, rawNumbers } = parseLosslessText(text);
++            clearCurrentFileHandle();
++            store().loadCurJson(value, rawNumbers);
++            updateFileName(value);
+         })
+         .catch(() => console.log('示例文件加载失败，请拖入 JSON 文件开始'));
+ }
+diff --git a/stores/storyStore.js b/stores/storyStore.js
+index 26058cf..296391f 100644
+--- a/stores/storyStore.js
++++ b/stores/storyStore.js
+@@ -7,6 +7,9 @@ import { ref, shallowRef } from 'vue'
+ import { planBatchFields, applyBatchFields as applyBatchPlan } from '../js/logic/logic-batchFields.js'
+ import { createCurJson, createNodeFromTemplate, createOption, resolveTemplateContext } from '../js/logic/logic-storyTypes.js'
+ import { getStatus, onStatusChange } from '../js/logic/logic-autoSave.js'
++import {
++  encodePath, joinRawPath, isJsonNumberLiteral, stringifyLossless, subRawNumbers
++} from '../js/logic/logic-lossless-json.js'
+ 
+ // ---- 编辑器元数据 ----
+ const EDITOR_META_KEY = 'storyeditor_editor_meta'
+@@ -33,6 +36,8 @@ export const useStoryStore = defineStore('story', () => {
+   const dataVersion = ref(0)
+   const autoSaveStatus = ref(getStatus())
+   const editorMeta = ref(loadEditorMeta())
++  // 超精度数字的原始字面量（路径编码 → 原始文本）；不存进数据本身，避免改变结构类型
++  const rawNumbers = shallowRef(new Map())
+   // 撤销/重做可用状态（供工具栏按钮绑定）
+   const canUndo = ref(false)
+   const canRedo = ref(false)
+@@ -161,17 +166,21 @@ export const useStoryStore = defineStore('story', () => {
+    * 导入/加载 JSON：只做解析与展示，保留原始结构。
+    * 不再补 meta/content，也不注入 speaker/headimage/voice 等 AVG 字段；
+    * 顶层数组、null、空对象、空字符串、字符串等合法 JSON 均可直接打开。
++   * @param {any} json 解析后的数据
++   * @param {Map<string,string>|null} [rawMap] 超精度数字的原始字面量
+    */
+-  function loadCurJson(json) {
++  function loadCurJson(json, rawMap = null) {
+     curJson.value = json
++    rawNumbers.value = rawMap instanceof Map ? new Map(rawMap) : new Map()
+     selectedId.value = null
+     currentPath.value = []
+     _resetHistory()
+     _emit()
+   }
+ 
+-  function newCurJson(json) {
++  function newCurJson(json, rawMap = null) {
+     curJson.value = json
++    rawNumbers.value = rawMap instanceof Map ? new Map(rawMap) : new Map()
+     selectedId.value = null
+     currentPath.value = []
+     _resetHistory()
+@@ -286,6 +295,65 @@ export const useStoryStore = defineStore('story', () => {
+     return clean(curJson.value)
+   }
+ 
++  // ========== 无损数字导出 ==========
++
++  /**
++   * 序列化为 JSON 文本，超精度数字写回导入时的原始字面量。
++   * @param {string[]|null} [path] 只序列化某个子树（源码视图/预览用）
++   */
++  function toRawJSONText(path = null) {
++    if (path && path.length > 0) {
++      return stringifyLossless(getByPath(path), subRawNumbers(rawNumbers.value, path))
++    }
++    return stringifyLossless(curJson.value, rawNumbers.value)
++  }
++
++  /** 纯净版导出文本：清洗规则不变，同样保留未改动的大数字字面量 */
++  function toCleanJSONText() {
++    return stringifyLossless(toCleanJSON(), rawNumbers.value)
++  }
++
++  /** 读取某路径上保留的原始数字字面量；值已改动或不存在时返回 null */
++  function getNumberLiteral(path) {
++    if (!rawNumbers.value.has(encodePath(path))) return null
++    const literal = rawNumbers.value.get(encodePath(path))
++    const value = path && path.length ? getByPath(path) : curJson.value
++    return typeof value === 'number' && Number(literal) === value ? literal : null
++  }
++
++  /**
++   * 记录某路径的数字原始字面量（表单/源码编辑后调用）。
++   * 只在「字面量解析结果 === 当前值」时保留，避免展示与数据不一致。
++   */
++  function setNumberLiteral(path, literal) {
++    const key = encodePath(path)
++    const value = path && path.length ? getByPath(path) : curJson.value
++    const next = new Map(rawNumbers.value)
++    if (typeof value === 'number' && isJsonNumberLiteral(literal) && Number(literal.trim()) === value) {
++      next.set(key, literal.trim())
++    } else {
++      next.delete(key)
++    }
++    rawNumbers.value = next
++  }
++
++  /** 用无损解析结果替换某路径：同步更新该子树的原始字面量 */
++  function setByPathLossless(path, value, rawMap) {
++    setByPath(path, value)
++    const next = new Map()
++    // 保留该路径之外的字面量
++    const prefix = encodePath(path)
++    for (const [key, literal] of rawNumbers.value) {
++      if (!path || path.length === 0) continue
++      if (key === prefix || key.startsWith(prefix + '\u0000')) continue
++      next.set(key, literal)
++    }
++    if (rawMap instanceof Map) {
++      for (const [subKey, literal] of rawMap) next.set(joinRawPath(path, subKey), literal)
++    }
++    rawNumbers.value = next
++  }
++
+   // ========== 节点查找 ==========
+ 
+   function getNode(id) {
+@@ -411,10 +479,11 @@ export const useStoryStore = defineStore('story', () => {
+   return {
+     previewBatchFields, applyBatchFields,
+     // 状态
+-    curJson, currentPath, selectedId, dataVersion, autoSaveStatus, editorMeta,
++    curJson, currentPath, selectedId, dataVersion, autoSaveStatus, editorMeta, rawNumbers,
+     canUndo, canRedo,
+     // 方法
+     getByPath, getNode, getCurJsonName, toRawJSON, toCleanJSON, getCleanRemovals,
++    toRawJSONText, toCleanJSONText, getNumberLiteral, setNumberLiteral, setByPathLossless,
+     loadCurJson, newCurJson, setCurJsonName,
+     addNode, selectPath, setByPath, deleteAt,
+     addObjectProperty, addArrayItem, duplicateEntry,
+diff --git a/stores/storyStore.lossless.test.js b/stores/storyStore.lossless.test.js
+new file mode 100644
+index 0000000..9a2009c
+--- /dev/null
++++ b/stores/storyStore.lossless.test.js
+@@ -0,0 +1,71 @@
++// ==========================================
++// storyStore.lossless.test.js — 大整数经 Store 的无损往返回归测试
++// 覆盖：导入保留原始字面量、导出还原、类型不变、撤销重做不受影响
++// ==========================================
++import { describe, it, expect, beforeEach } from 'vitest'
++import { setActivePinia, createPinia } from 'pinia'
++import { useStoryStore } from './storyStore.js'
++import { parseLosslessText } from '../js/logic/logic-lossless-json.js'
++
++function load(store, text) {
++  const { value, rawNumbers } = parseLosslessText(text)
++  store.loadCurJson(value, rawNumbers)
++  return value
++}
++
++beforeEach(() => {
++  localStorage.clear()
++  setActivePinia(createPinia())
++})
++
++describe('store 无损数字导出', () => {
++  it('导入大整数后 toRawJSONText 仍输出原始字面量', () => {
++    const store = useStoryStore()
++    load(store, '{"content":[{"id":12345678901234567890}]}')
++    expect(typeof store.curJson.content[0].id).toBe('number')
++    expect(store.toRawJSONText()).toBe('{\n    "content": [\n        {\n            "id": 12345678901234567890\n        }\n    ]\n}')
++  })
++
++  it('普通数字仍按 number 导出', () => {
++    const store = useStoryStore()
++    load(store, '{"n":42,"pi":3.14}')
++    expect(store.toRawJSONText()).toBe('{\n    "n": 42,\n    "pi": 3.14\n}')
++  })
++
++  it('编辑其他字段后，未改动的大整数仍然精确', () => {
++    const store = useStoryStore()
++    load(store, '{"n":12345678901234567890,"name":"旧"}')
++    store.setByPath(['name'], '新')
++    expect(store.toRawJSONText()).toContain('12345678901234567890')
++    expect(store.toRawJSONText()).toContain('"新"')
++  })
++
++  it('撤销/重做后大整数导出仍精确', () => {
++    const store = useStoryStore()
++    load(store, '{"n":12345678901234567890}')
++    store.setByPath(['n'], 1)
++    expect(store.toRawJSONText()).toContain('"n": 1')
++
++    expect(store.undo()).toBe(true)
++    expect(store.toRawJSONText()).toContain('12345678901234567890')
++
++    expect(store.redo()).toBe(true)
++    expect(store.toRawJSONText()).toContain('"n": 1')
++  })
++
++  it('新建文档后清空保留字面量，不会串到新文档', () => {
++    const store = useStoryStore()
++    load(store, '{"n":12345678901234567890}')
++    store.newCurJson({})
++    expect(store.toRawJSONText()).toBe('{}')
++  })
++
++  it('表单数值编辑可保留用户输入的精确字面量', () => {
++    const store = useStoryStore()
++    load(store, '{"n":1}')
++    store.setByPath(['n'], Number('12345678901234567890'))
++    store.setNumberLiteral(['n'], '12345678901234567890')
++    expect(store.toRawJSONText()).toBe('{\n    "n": 12345678901234567890\n}')
++    expect(store.getNumberLiteral(['n'])).toBe('12345678901234567890')
++  })
++})

@@ -89,13 +89,13 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useStoryStore } from '../stores/storyStore.js'
 import { createCurJson, createBlankCurJson } from '../js/logic/logic-storyTypes.js'
-import { exportJSON, importJSON } from '../js/logic/logic-storyIO.js'
+import { exportJSONText, importJSONLossless } from '../js/logic/logic-storyIO.js'
 import { setFileName } from '../js/logic/logic-autoSave.js'
 import { showAlert, showConfirm } from './base/useDialog.js'
 import { showCreateDialog } from './base_reusable/useCreateDialog.js'
 import {
-  openLocalJsonFile, saveLocalJsonFile, saveLocalJsonFileAs,
-  getCurrentFileHandle, isFileSystemAccessSupported
+  openLocalJsonFile, writeLocalJsonText, saveLocalJsonTextAs,
+  getCurrentFileHandle, clearCurrentFileHandle, isFileSystemAccessSupported
 } from '../js/logic/logic-localFile.js'
 import ActivityBar from './layout/layout_main-area/L-side/ActivityBar.vue'
 import AutoSaveIndicator from './layout/layout_toolbar/AutoSaveIndicator.vue'
@@ -165,16 +165,17 @@ function onCreate() {
   showCreateDialog({
     title: '新建章节',
     blankDesc: '仅返回 {}，不添加任何字段',
-    onBlank: () => store.newCurJson(createBlankCurJson()),
-    onTemplate: () => store.loadCurJson(createCurJson())
+    // 新建文档不再对应任何本地文件：清掉旧句柄，避免「保存」写回上一个文件
+    onBlank: () => { clearCurrentFileHandle(); store.newCurJson(createBlankCurJson()) },
+    onTemplate: () => { clearCurrentFileHandle(); store.loadCurJson(createCurJson()) }
   })
 }
 
 async function onImport() {
   if (isFileSystemAccessSupported()) {
     try {
-      const { json, name } = await openLocalJsonFile()
-      store.loadCurJson(json)
+      const { json, name, rawNumbers } = await openLocalJsonFile()
+      store.loadCurJson(json, rawNumbers)
       applyFileName(name.replace(/\.json$/i, ''))
       showAlert(`已打开本地文件：${name}。编辑后用「💾 保存」写回原文件，或用「另存为」保存到新位置。`)
     } catch (err) {
@@ -182,7 +183,7 @@ async function onImport() {
       showAlert(err?.message || '打开文件失败')
     }
   } else {
-    // 降级：传统文件选择器
+    // 降级：传统文件选择器，没有可写回的句柄
     const input = document.createElement('input')
     input.type = 'file'
     input.accept = '.json'
@@ -190,8 +191,9 @@ async function onImport() {
       const file = input.files[0]
       if (!file) return
       try {
-        const json = await importJSON(file)
-        store.loadCurJson(json)
+        const { json, rawNumbers } = await importJSONLossless(file)
+        clearCurrentFileHandle()
+        store.loadCurJson(json, rawNumbers)
         applyFileName(file.name.replace(/\.json$/i, ''))
       } catch (err) {
         showAlert(err?.message || '打开文件失败')
@@ -211,7 +213,7 @@ async function onSave() {
   try {
     // 写回文件前保留当前数据快照，覆盖保存后仍可撤销回退
     store.markSavePoint()
-    await saveLocalJsonFile(handle, store.toRawJSON())
+    await writeLocalJsonText(handle, store.toRawJSONText())
     showAlert(`已保存到：${handle.name}`)
   } catch (err) {
     if (err?.name === 'AbortError') return // 用户取消
@@ -221,14 +223,14 @@ async function onSave() {
 
 async function onSaveAs() {
   store.markSavePoint()
-  const data = store.toRawJSON()
+  const text = store.toRawJSONText()
   const name = store.getCurJsonName() + '.json'
   if (!isFileSystemAccessSupported()) {
-    exportJSON(data, name)
+    exportJSONText(text, name)
     return
   }
   try {
-    await saveLocalJsonFileAs(data, name)
+    await saveLocalJsonTextAs(text, name)
     showAlert('已另存为本地文件。后续「💾 保存」将直接写回该文件。')
   } catch (err) {
     if (err?.name === 'AbortError') return // 用户取消
@@ -236,9 +238,9 @@ async function onSaveAs() {
   }
 }
 
-// 默认原样下载：保留空字符串、null、空对象等原始字段
+// 默认原样下载：保留空字符串、null、空对象等原始字段，大数字按原始字面量输出
 function onDownload() {
-  exportJSON(store.toRawJSON(), store.getCurJsonName() + '.json')
+  exportJSONText(store.toRawJSONText(), store.getCurJsonName() + '.json')
 }
 
 // 显式「导出纯净版」：先列出将被删除的字段，用户确认后才导出
@@ -257,7 +259,7 @@ async function onDownloadClean() {
     showAlert('当前数据在纯净版规则下会被完全清空（顶层为 null 或空字符串），已取消导出。')
     return
   }
-  exportJSON(clean, store.getCurJsonName() + '.clean.json')
+  exportJSONText(store.toCleanJSONText(), store.getCurJsonName() + '.clean.json')
 }
 
 // 打开本地文件后同步文件名（store / 自动保存）

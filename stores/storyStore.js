@@ -7,6 +7,9 @@ import { ref, shallowRef } from 'vue'
 import { planBatchFields, applyBatchFields as applyBatchPlan } from '../js/logic/logic-batchFields.js'
 import { createCurJson, createNodeFromTemplate, createOption, resolveTemplateContext } from '../js/logic/logic-storyTypes.js'
 import { getStatus, onStatusChange } from '../js/logic/logic-autoSave.js'
+import {
+  encodePath, joinRawPath, isJsonNumberLiteral, stringifyLossless, subRawNumbers
+} from '../js/logic/logic-lossless-json.js'
 
 // ---- 编辑器元数据 ----
 const EDITOR_META_KEY = 'storyeditor_editor_meta'
@@ -33,6 +36,8 @@ export const useStoryStore = defineStore('story', () => {
   const dataVersion = ref(0)
   const autoSaveStatus = ref(getStatus())
   const editorMeta = ref(loadEditorMeta())
+  // 超精度数字的原始字面量（路径编码 → 原始文本）；不存进数据本身，避免改变结构类型
+  const rawNumbers = shallowRef(new Map())
   // 撤销/重做可用状态（供工具栏按钮绑定）
   const canUndo = ref(false)
   const canRedo = ref(false)
@@ -161,17 +166,21 @@ export const useStoryStore = defineStore('story', () => {
    * 导入/加载 JSON：只做解析与展示，保留原始结构。
    * 不再补 meta/content，也不注入 speaker/headimage/voice 等 AVG 字段；
    * 顶层数组、null、空对象、空字符串、字符串等合法 JSON 均可直接打开。
+   * @param {any} json 解析后的数据
+   * @param {Map<string,string>|null} [rawMap] 超精度数字的原始字面量
    */
-  function loadCurJson(json) {
+  function loadCurJson(json, rawMap = null) {
     curJson.value = json
+    rawNumbers.value = rawMap instanceof Map ? new Map(rawMap) : new Map()
     selectedId.value = null
     currentPath.value = []
     _resetHistory()
     _emit()
   }
 
-  function newCurJson(json) {
+  function newCurJson(json, rawMap = null) {
     curJson.value = json
+    rawNumbers.value = rawMap instanceof Map ? new Map(rawMap) : new Map()
     selectedId.value = null
     currentPath.value = []
     _resetHistory()
@@ -284,6 +293,65 @@ export const useStoryStore = defineStore('story', () => {
       return obj
     }
     return clean(curJson.value)
+  }
+
+  // ========== 无损数字导出 ==========
+
+  /**
+   * 序列化为 JSON 文本，超精度数字写回导入时的原始字面量。
+   * @param {string[]|null} [path] 只序列化某个子树（源码视图/预览用）
+   */
+  function toRawJSONText(path = null) {
+    if (path && path.length > 0) {
+      return stringifyLossless(getByPath(path), subRawNumbers(rawNumbers.value, path))
+    }
+    return stringifyLossless(curJson.value, rawNumbers.value)
+  }
+
+  /** 纯净版导出文本：清洗规则不变，同样保留未改动的大数字字面量 */
+  function toCleanJSONText() {
+    return stringifyLossless(toCleanJSON(), rawNumbers.value)
+  }
+
+  /** 读取某路径上保留的原始数字字面量；值已改动或不存在时返回 null */
+  function getNumberLiteral(path) {
+    if (!rawNumbers.value.has(encodePath(path))) return null
+    const literal = rawNumbers.value.get(encodePath(path))
+    const value = path && path.length ? getByPath(path) : curJson.value
+    return typeof value === 'number' && Number(literal) === value ? literal : null
+  }
+
+  /**
+   * 记录某路径的数字原始字面量（表单/源码编辑后调用）。
+   * 只在「字面量解析结果 === 当前值」时保留，避免展示与数据不一致。
+   */
+  function setNumberLiteral(path, literal) {
+    const key = encodePath(path)
+    const value = path && path.length ? getByPath(path) : curJson.value
+    const next = new Map(rawNumbers.value)
+    if (typeof value === 'number' && isJsonNumberLiteral(literal) && Number(literal.trim()) === value) {
+      next.set(key, literal.trim())
+    } else {
+      next.delete(key)
+    }
+    rawNumbers.value = next
+  }
+
+  /** 用无损解析结果替换某路径：同步更新该子树的原始字面量 */
+  function setByPathLossless(path, value, rawMap) {
+    setByPath(path, value)
+    const next = new Map()
+    // 保留该路径之外的字面量
+    const prefix = encodePath(path)
+    for (const [key, literal] of rawNumbers.value) {
+      if (!path || path.length === 0) continue
+      if (key === prefix || key.startsWith(prefix + '\u0000')) continue
+      next.set(key, literal)
+    }
+    if (rawMap instanceof Map) {
+      for (const [subKey, literal] of rawMap) next.set(joinRawPath(path, subKey), literal)
+    }
+    rawNumbers.value = next
   }
 
   // ========== 节点查找 ==========
@@ -411,10 +479,11 @@ export const useStoryStore = defineStore('story', () => {
   return {
     previewBatchFields, applyBatchFields,
     // 状态
-    curJson, currentPath, selectedId, dataVersion, autoSaveStatus, editorMeta,
+    curJson, currentPath, selectedId, dataVersion, autoSaveStatus, editorMeta, rawNumbers,
     canUndo, canRedo,
     // 方法
     getByPath, getNode, getCurJsonName, toRawJSON, toCleanJSON, getCleanRemovals,
+    toRawJSONText, toCleanJSONText, getNumberLiteral, setNumberLiteral, setByPathLossless,
     loadCurJson, newCurJson, setCurJsonName,
     addNode, selectPath, setByPath, deleteAt,
     addObjectProperty, addArrayItem, duplicateEntry,

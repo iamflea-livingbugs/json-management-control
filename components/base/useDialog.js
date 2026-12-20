@@ -6,14 +6,11 @@
 import { createApp, h, ref, nextTick } from 'vue'
 import Modal from './Modal.vue'
 
-function esc(str) {
-  if (!str) return ''
-  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-}
-
 /**
  * 动态弹窗基础函数
- * @param {object} opts - { title, bodyHTML, width, onMount }
+ * @param {object} opts - { title, renderBody, width, onMount }
+ * 注意：不再支持 bodyHTML —— 任何文案都通过 renderBody 的文本节点渲染，
+ * 避免把 JSON 键名/值拼进 innerHTML 造成脚本执行。
  * @returns {Promise<any>}
  */
 function createDialog(opts) {
@@ -39,7 +36,7 @@ function createDialog(opts) {
                 resolve
               })
             }
-            return opts.bodyHTML ? h('div', { innerHTML: opts.bodyHTML }) : null
+            return null
           },
           footer: () => {
             const buttons = opts.buttons || []
@@ -109,7 +106,7 @@ export { createDialog }
 export function showAlert(msg) {
   return createDialog({
     title: '提示',
-    bodyHTML: `<div class="my-modal-msg">${esc(msg)}</div>`,
+    renderBody: ({ h }) => h('div', { class: 'my-modal-msg' }, String(msg ?? '')),
     buttons: [{ label: '确定', primary: true, value: undefined }]
   })
 }
@@ -120,7 +117,7 @@ export function showAlert(msg) {
 export function showConfirm(msg) {
   return createDialog({
     title: '确认',
-    bodyHTML: `<div class="my-modal-msg">${esc(msg)}</div>`,
+    renderBody: ({ h }) => h('div', { class: 'my-modal-msg' }, String(msg ?? '')),
     buttons: [
       { label: '取消', value: false },
       { label: '确定', primary: true, value: true }

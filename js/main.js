@@ -10,6 +10,8 @@ import { useStoryStore } from '../stores/storyStore.js';
 import { loadContentConfig } from './logic/logic-storyTypes.js';
 import * as io from './logic/logic-storyIO.js';
 import { start, notifyChange, hasSavedDocument, getSavedDocument, discardSavedDocument, setFileName } from './logic/logic-autoSave.js';
+import { parseLosslessText } from './logic/logic-lossless-json.js';
+import { clearCurrentFileHandle } from './logic/logic-localFile.js';
 import { showAlert, showConfirm } from '../components/base/useDialog.js';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import '../css/style.css';
@@ -32,7 +34,9 @@ app.mount('#app');
         const time = saved?.meta?.displayTime || '未知';
         const ok = await showConfirm('检测到未保存的编辑数据：\n文件：' + fileName + '\n最后编辑时间：' + time + '\n\n是否恢复？');
         if (ok) {
-            store().loadCurJson(saved.data);
+            // 恢复时一并恢复超精度数字的原始字面量
+            const rawMap = Array.isArray(saved.rawNumbers) ? new Map(saved.rawNumbers) : null;
+            store().loadCurJson(saved.data, rawMap);
             store().setCurJsonName(fileName.replace(/\.json$/i, ''));
             const input = document.querySelector('#curjson-name');
             if (input) input.value = store().getCurJsonName();
@@ -49,8 +53,10 @@ loadContentConfig().then(() => {
 });
 
 // step 3: 拖放功能——拖入 .json 文件到窗口任意位置即可加载
-io.setupDropZone(document.body, json => {
-    store().loadCurJson(json);
+// 拖入新文件等同导入：解除原文件句柄，避免保存写回上一个文件
+io.setupDropZone(document.body, ({ json, rawNumbers }) => {
+    clearCurrentFileHandle();
+    store().loadCurJson(json, rawNumbers);
     updateFileName(json);
 }, (msg) => showAlert(msg));
 
@@ -73,10 +79,12 @@ const params = new URLSearchParams(window.location.search);
 const sampleUrl = params.get('load');
 if (sampleUrl) {
     fetch(sampleUrl)
-        .then(r => r.json())
-        .then(json => {
-            store().loadCurJson(json);
-            updateFileName(json);
+        .then(r => r.text())
+        .then(text => {
+            const { value, rawNumbers } = parseLosslessText(text);
+            clearCurrentFileHandle();
+            store().loadCurJson(value, rawNumbers);
+            updateFileName(value);
         })
         .catch(() => console.log('示例文件加载失败，请拖入 JSON 文件开始'));
 }

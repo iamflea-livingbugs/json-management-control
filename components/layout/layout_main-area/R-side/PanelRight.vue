@@ -31,6 +31,7 @@
 import { ref, watch, nextTick } from 'vue'
 import hljs from 'highlight.js'
 import { useStoryStore } from '../../../../stores/storyStore.js'
+import { parseLosslessText } from '../../../../js/logic/logic-lossless-json.js'
 
 const storyStore = useStoryStore()
 
@@ -64,8 +65,8 @@ function hideError() {
 
 // ---- 渲染 JSON ----
 function renderJSON() {
-  const val = storyStore.getByPath(storyStore.currentPath || [])
-  const jsonStr = JSON.stringify(val, null, 4)
+  // 无损序列化：超精度数字显示原始字面量
+  const jsonStr = storyStore.toRawJSONText(storyStore.currentPath || [])
   if (editor.value && document.activeElement !== editor.value) {
     editor.value.value = jsonStr
     applyHighlight(jsonStr)
@@ -80,8 +81,8 @@ function scrollToPath() {
   if (path.length === 0) { el.scrollTop = 0; el.scrollLeft = 0; return }
   const val = storyStore.getByPath(path)
   if (!val) return
-  const jsonStr = JSON.stringify(val, null, 4)
-  const fullStr = JSON.stringify(storyStore.getByPath([]), null, 4)
+  const jsonStr = storyStore.toRawJSONText(path)
+  const fullStr = storyStore.toRawJSONText([])
   const idx = fullStr.indexOf(jsonStr)
   if (idx === -1) return
   const before = fullStr.substring(0, idx)
@@ -131,29 +132,39 @@ function onKeydown(e) {
 
 function onBlur() {
   try {
-    const parsed = JSON.parse(editor.value.value)
-    const formatted = JSON.stringify(parsed, null, 4)
+    const parsed = parseLosslessText(editor.value.value)
+    const path = storyStore.currentPath
+    if (path && path.length > 0) {
+      storyStore.setByPathLossless([...path], parsed.value, parsed.rawNumbers)
+    } else if (parsed.value && typeof parsed.value === 'object' && !Array.isArray(parsed.value)) {
+      storyStore.setByPathLossless([], parsed.value, parsed.rawNumbers)
+    } else {
+      showError('根节点必须是对象 {}')
+      return
+    }
+    const formatted = storyStore.toRawJSONText(path)
     editor.value.value = formatted
     applyHighlight(formatted)
     hideError()
-    const path = storyStore.currentPath
-    if (path && path.length > 0) storyStore.setByPath([...path], parsed)
-    else if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) storyStore.setByPath([], parsed)
-    else showError('根节点必须是对象 {}')
   } catch (e) { showError(e.message) }
 }
 
 function formatJSON() {
   try {
-    const parsed = JSON.parse(editor.value.value)
-    const formatted = JSON.stringify(parsed, null, 4)
+    const parsed = parseLosslessText(editor.value.value)
+    const path = storyStore.currentPath
+    if (path && path.length > 0) {
+      storyStore.setByPathLossless([...path], parsed.value, parsed.rawNumbers)
+    } else if (parsed.value && typeof parsed.value === 'object' && !Array.isArray(parsed.value)) {
+      storyStore.setByPathLossless([], parsed.value, parsed.rawNumbers)
+    } else {
+      showError('根节点必须是对象 {}')
+      return
+    }
+    const formatted = storyStore.toRawJSONText(path)
     editor.value.value = formatted
     applyHighlight(formatted)
     hideError()
-    const path = storyStore.currentPath
-    if (path && path.length > 0) storyStore.setByPath([...path], parsed)
-    else if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) storyStore.setByPath([], parsed)
-    else showError('根节点必须是对象 {}')
   } catch (e) { showError(e.message) }
 }
 </script>

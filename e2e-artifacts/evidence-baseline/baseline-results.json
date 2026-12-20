@@ -1,0 +1,78 @@
+{
+  "label": "baseline",
+  "baseUrl": "http://127.0.0.1:4174/json-management-control/",
+  "startedAt": "2026-12-20T08:13:56.398Z",
+  "cases": [
+    {
+      "bug": "1 保存写错文件",
+      "steps": [
+        "点击「导入 JSON」，FSA 桩返回 A.json：true"
+      ],
+      "handleAfterImport": 0,
+      "writes": [
+        {
+          "name": "A.json",
+          "data": "{}"
+        }
+      ],
+      "writesToA": [
+        {
+          "name": "A.json",
+          "data": "{}"
+        }
+      ],
+      "dialogText": "已保存到：A.json",
+      "pass": false,
+      "expect": "A.json 写入次数为 0，并提示「当前未关联本地文件」",
+      "actual": "A.json 写入 1 次；提示：已保存到：A.json"
+    },
+    {
+      "bug": "2 自动保存兜底失效",
+      "steps": [
+        "编辑 meta.name 后 10 秒内导航刷新"
+      ],
+      "storageAfterReload": null,
+      "restorePrompt": "",
+      "savedName": null,
+      "pass": false,
+      "expect": "localStorage 有存档且恢复后 meta.name = 编辑后名称",
+      "actual": "localStorage=空，savedName=null，restored=undefined"
+    },
+    {
+      "bug": "3 大整数被静默改写",
+      "steps": [],
+      "hugeInput": "12345678901234567000",
+      "downloaded": "{\n    \"huge\": 12345678901234567000,\n    \"negative\": -98765432109876540000,\n    \"decimal\": 0.12345678901234568,\n    \"sci\": 1.2345678901234568e+30,\n    \"nested\": [\n        {\n            \"id\": 9007199254740992\n        }\n    ],\n    \"safe\": 42\n}",
+      "exact": {
+        "huge": false,
+        "negative": false,
+        "decimal": false,
+        "sci": false,
+        "nested": false,
+        "safeNumber": true
+      },
+      "pass": false,
+      "expect": "表单显示与下载文件都保留原始数字字面量",
+      "actual": "输入框=12345678901234567000；{\"huge\":false,\"negative\":false,\"decimal\":false,\"sci\":false,\"nested\":false,\"safeNumber\":true}"
+    },
+    {
+      "bug": "4 键名 XSS",
+      "steps": [],
+      "clicked": true,
+      "xss": 1,
+      "imgCount": 1,
+      "dialogText": "字段「」将保存为模板。输入模板名称：\n      _tpl\"\n        style=\"width:100%\" placeholder=\"模板名称\" />",
+      "dialogHasImg": 1,
+      "pass": false,
+      "expect": "window.__xss 保持 0，页面与弹窗都没有 img 节点，恶意键名按文本显示",
+      "actual": "xss=1, img=1, dialogImg=1, text=字段「」将保存为模板。输入模板名称：\n      _tpl\"\n        style=\"width:100%\" placeholder=\"模板名称\" />"
+    }
+  ],
+  "consoleErrors": [
+    {
+      "where": "http://127.0.0.1:4174/json-management-control/",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    }
+  ],
+  "finishedAt": "2026-12-20T08:14:09.293Z"
+}

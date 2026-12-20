@@ -132,9 +132,17 @@ const rowClass = computed(() => {
   return ''
 })
 
+const fullPath = computed(() => [...props.parentPath, props.keyName])
+
 const stringValue = computed(() => {
   const val = v.value
-  return val === null || val === undefined ? '' : String(val)
+  if (val === null || val === undefined) return ''
+  // 超精度数字优先显示原始字面量，避免显示成四舍五入后的近似值
+  if (typeof val === 'number') {
+    const literal = storyStore.getNumberLiteral(fullPath.value)
+    if (literal !== null) return literal
+  }
+  return String(val)
 })
 
 const summary = computed(() => {
@@ -147,10 +155,12 @@ const summary = computed(() => {
 // ---- 普通值更新 ----
 // 保持原有类型：数字字段输入数字串时转回 number，避免类型被悄悄改成字符串
 function updateValue(newVal) {
-  const path = [...props.parentPath, props.keyName]
+  const path = fullPath.value
   const isNumber = typeLabel.value === 'num'
   const finalVal = isNumber ? Number(newVal) : newVal
   storyStore.setByPath(path, finalVal)
+  // 数字输入保留原始字面量（如超 2^53 的整数），导出时无损
+  if (isNumber) storyStore.setNumberLiteral(path, newVal)
 }
 
 // ---- 跳转 ----
@@ -183,11 +193,17 @@ async function saveFieldAsTemplate() {
 
   const name = await createDialog({
     title: '保存字段为模板',
-    bodyHTML: `
-      <div style="margin-bottom:8px">字段「${props.keyName}」将保存为模板。输入模板名称：</div>
-      <input id="tpl-name-input" class="my-input" value="${props.keyName}_tpl"
-        style="width:100%" placeholder="模板名称" />
-    `,
+    // 用 renderBody 构造 DOM：键名只作为文本节点，绝不能拼进 HTML
+    renderBody: ({ h }) => h('div', [
+      h('div', { style: 'margin-bottom:8px' }, `字段「${props.keyName}」将保存为模板。输入模板名称：`),
+      h('input', {
+        id: 'tpl-name-input',
+        class: 'my-input',
+        value: `${props.keyName}_tpl`,
+        style: 'width:100%',
+        placeholder: '模板名称'
+      })
+    ]),
     focusSelector: '#tpl-name-input',
     buttons: [
       { label: '取消', value: null },
