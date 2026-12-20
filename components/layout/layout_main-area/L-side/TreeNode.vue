@@ -115,7 +115,12 @@ const summary = computed(() => {
   if (v === null) return 'null'
   if (v === undefined) return 'undefined'
   if (typeof v === 'string') return v.slice(0, 50)
-  if (typeof v === 'number' || typeof v === 'boolean') return String(v)
+  if (typeof v === 'number') {
+    // 超精度数字显示导入时的原始字面量
+    const literal = storyStore.getNumberLiteral(props.path)
+    return literal !== null ? literal : String(v)
+  }
+  if (typeof v === 'boolean') return String(v)
   if (Array.isArray(v)) return `[ ${v.length} 项 ]`
   if (typeof v === 'object') return `{ ${Object.keys(v).length} 个属性 }`
   return ''

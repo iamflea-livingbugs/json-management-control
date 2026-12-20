@@ -44,6 +44,12 @@ export function onStatusChange(fn) {
 
 // ---- 核心保存逻辑 ----
 
+/** 读取 store 的真实数据版本号（Pinia setup store 暴露的是 dataVersion） */
+function dataVersionOf(store) {
+  const v = store?.dataVersion;
+  return typeof v === 'number' ? v : 0;
+}
+
 function performSave() {
   if (!_storeRef) return;
   setStatus(Status.SAVING);
@@ -52,6 +58,10 @@ function performSave() {
     const curJson = _storeRef.curJson;
     if (!curJson) { setStatus(Status.IDLE); return; }
 
+    // 超精度数字的原始字面量一并存档，恢复后导出仍无损
+    const raw = _storeRef.rawNumbers;
+    const rawNumbers = raw instanceof Map ? [...raw] : [];
+
     const data = {
       meta: {
         version: 1,
@@ -59,18 +69,19 @@ function performSave() {
         savedAt: Date.now(),
         displayTime: new Date().toLocaleString('zh-CN')
       },
-      data: JSON.parse(JSON.stringify(curJson))
+      data: JSON.parse(JSON.stringify(curJson)),
+      rawNumbers
     };
 
     writeDocument(data);
-    _savedVersion = _storeRef._dataVersion;
+    _savedVersion = dataVersionOf(_storeRef);
 
     setStatus(Status.SAVED);
 
     // 3 秒后自动回到 IDLE（仅当版本没再变化时）
     clearTimeout(_debounceTimer);
     _debounceTimer = setTimeout(() => {
-      if (_storeRef && _storeRef._dataVersion === _savedVersion) {
+      if (dataVersionOf(_storeRef) === _savedVersion) {
         setStatus(Status.IDLE);
       }
     }, 3000);
@@ -95,7 +106,7 @@ export function notifyChange() {
 
 function heartbeat() {
   if (!_storeRef) return;
-  const currentVersion = _storeRef._dataVersion;
+  const currentVersion = dataVersionOf(_storeRef);
   if (currentVersion > _savedVersion) {
     performSave();
   }
@@ -106,18 +117,19 @@ function heartbeat() {
 export function start(store, fileName = '') {
   _storeRef = store;
   _fileName = fileName;
-  _savedVersion = store._dataVersion;
+  _savedVersion = dataVersionOf(store);
 
   // 兜底定时器
   clearInterval(_heartbeatTimer);
   _heartbeatTimer = setInterval(heartbeat, HEARTBEAT_MS);
 
-  // beforeunload 立即保存
+  // beforeunload 立即保存（先移除旧监听，重复 start 不会叠加）
+  window.removeEventListener('beforeunload', onBeforeUnload);
   window.addEventListener('beforeunload', onBeforeUnload);
 }
 
 function onBeforeUnload() {
-  if (_storeRef && _storeRef._dataVersion > _savedVersion) {
+  if (_storeRef && dataVersionOf(_storeRef) > _savedVersion) {
     performSave();
   }
 }

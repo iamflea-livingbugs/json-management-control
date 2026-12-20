@@ -21,6 +21,7 @@
 import { ref, watch, nextTick } from 'vue'
 import hljs from 'highlight.js'
 import { useStoryStore } from '../../../../stores/storyStore.js'
+import { parseLosslessText } from '../../../../js/logic/logic-lossless-json.js'
 
 const storyStore = useStoryStore()
 
@@ -38,8 +39,8 @@ function applyHighlight(text) {
 }
 
 function renderJSON() {
-  const val = storyStore.getByPath(storyStore.currentPath || [])
-  const jsonStr = JSON.stringify(val, null, 4)
+  // 用无损序列化：超精度数字显示原始字面量，而不是近似值
+  const jsonStr = storyStore.toRawJSONText(storyStore.currentPath || [])
   if (editor.value && document.activeElement !== editor.value) {
     editor.value.value = jsonStr
     applyHighlight(jsonStr)
@@ -79,9 +80,9 @@ function onKeydown(e) {
 
 function onBlur() {
   try {
-    const parsed = JSON.parse(editor.value.value)
+    const parsed = parseLosslessText(editor.value.value)
     // 空路径（[]）表示编辑整个 JSON 根节点，setByPath 支持空路径直接写根
-    storyStore.setByPath([...(storyStore.currentPath || [])], parsed)
+    storyStore.setByPathLossless([...(storyStore.currentPath || [])], parsed.value, parsed.rawNumbers)
   } catch (_) { /* input 已显示错误 */ }
 }
 </script>

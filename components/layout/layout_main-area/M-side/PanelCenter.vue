@@ -72,11 +72,17 @@ async function saveCurrentAsTemplate() {
 
   const name = await createDialog({
     title: '保存为模板',
-    bodyHTML: `
-      <div style="margin-bottom:8px">路径「${currentPath.value.join(' → ') || '(root)'}」将保存为模板。输入模板名称：</div>
-      <input id="tpl-name-input" class="my-input" value="${defaultName}"
-        style="width:100%" placeholder="模板名称" />
-    `,
+    // 用 renderBody 构造 DOM：路径来自 JSON 键名，只能作为文本，不能拼 HTML
+    renderBody: ({ h }) => h('div', [
+      h('div', { style: 'margin-bottom:8px' }, `路径「${currentPath.value.join(' → ') || '(root)'}」将保存为模板。输入模板名称：`),
+      h('input', {
+        id: 'tpl-name-input',
+        class: 'my-input',
+        value: defaultName,
+        style: 'width:100%',
+        placeholder: '模板名称'
+      })
+    ]),
     focusSelector: '#tpl-name-input',
     buttons: [
       { label: '取消', value: null },
