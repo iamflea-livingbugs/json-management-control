@@ -27,8 +27,9 @@
 - **添加属性统一 API** — 树形面板 / 表单 / 列表三处共用 `useObjectAdd` 组合式函数，含重名检测，数组模式可选类型
 - **字段标签管理** — 双击字段名自定义显示别名，全局统一管理
 - **导入 / 导出** — 导入只解析、不改造结构（保留 null / 空对象 / 空字符串 / 顶层数组 / 顶层原始值）；保存、另存为、下载默认原样输出，「🧹 纯净版」为显式导出并先列出待删字段确认
-- **拖放导入** — 直接将 `.json` 文件拖入窗口加载
-- **自动保存** — 定时持久化到 localStorage，刷新或崩溃后自动恢复
+- **超精度数字无损** — 超过 2^53 的整数与高精度小数导入时记录原始字面量，未改动前树、表单、章节、源码、预览与导出均输出原始写法，改动后按新值输出
+- **拖放导入** — 直接将 `.json` 文件拖入窗口加载；新建文档、拖入或普通导入新文件会解除旧文件关联，避免「保存」写错文件
+- **自动保存** — 编辑后防抖 10 秒写入（刷新前立即兜底写入），连同超精度数字字面量一起持久化到 localStorage，刷新或崩溃后自动恢复
 
 ### 界面与主题
 
@@ -91,6 +92,8 @@ json-management-control/
 │   ├── App.vue             ← 根组件，渲染整个布局（工具栏 / 三栏 / 状态栏 / 快捷键）
 │   ├── BatchFieldsPanel.vue ← 批量字段规则面板（预览 + 确认应用）
 │   ├── BatchFieldsPanel.test.js ← 批量字段面板组件测试
+│   ├── App.fileHandle.test.js   ← 文件句柄与保存目标回归测试
+│   ├── xss.test.js              ← 弹窗文本渲染（防 XSS）回归测试
 │   ├── base/               ← 通用基础组件
 │   │   ├── Modal.vue       ← 通用模态框
 │   │   ├── ConfirmDialog.vue ← 确认对话框
@@ -129,19 +132,21 @@ json-management-control/
 │           └── R-side/     ← 右侧（JSON 预览，可收起为竖条）
 │               └── PanelRight.vue
 ├── stores/
-│   ├── storyStore.js       ← Pinia 唯一数据源：数据 CRUD、路径导航、导出、撤销/重做历史、批量字段预览/应用、变更通知
-│   └── storyStore.test.js  ← store 单元测试
+│   ├── storyStore.js       ← Pinia 唯一数据源：数据 CRUD、路径导航、无损导出、撤销/重做历史、批量字段预览/应用、变更通知
+│   ├── storyStore.test.js  ← store 单元测试
+│   └── storyStore.lossless.test.js ← 超精度数字无损往返测试
 ├── js/
 │   ├── main.js             ← 入口：启动加载 + 拖放绑定 + 自动保存注册
 │   ├── logic/              ← 纯数据层（不依赖 UI）
 │   │   ├── logic-storyTypes.js   ← 数据模型、模板读写、旧结构类型配置读写、字段标签
-│   │   ├── logic-storyIO.js      ← 文件导入/导出（只解析不改结构）、拖放绑定
+│   │   ├── logic-storyIO.js      ← 文件导入/导出（只解析不改结构，保留数字原始字面量）、拖放绑定
+│   │   ├── logic-lossless-json.js ← 无损 JSON 解析/序列化（记录并还原超精度数字字面量）
 │   │   ├── logic-batchFields.js  ← 批量字段纯逻辑（请求校验、预览计划、应用变更）
 │   │   ├── logic-batchRules.js   ← 批量字段规则读写 + 旧结构定义转只读 legacy 规则
 │   │   ├── logic-columnConfig.js ← 章节显示列配置（按字段集签名分组存取）
-│   │   ├── logic-autoSave.js     ← 自动保存核心逻辑（防抖 + 心跳 + 状态通知）
+│   │   ├── logic-localFile.js    ← File System Access API 本地文件打开/保存（文本直写，Chromium 系）
+│   │   ├── logic-autoSave.js     ← 自动保存核心逻辑（防抖 + 心跳 + 状态通知 + 存档数字字面量）
 │   │   ├── logic-migration.js    ← localStorage 三层结构 key（config / schema / document）读写
-│   │   ├── logic-localFile.js    ← File System Access API 本地文件打开/保存（Chromium 系）
 │   │   └── *.test.js             ← 各纯逻辑模块单元测试
 ├── config/
 │   └── template-content.json     ← 默认节点/选项结构 + 模板
@@ -187,7 +192,7 @@ main.js → logic/ + stores/ + components    ← 直接 import，无中转
 |-----|------|
 | `storyeditor_config` | 主题、字体大小、标签颜色模式、字段标签（labels） |
 | `storyeditor_schema` | 模板（templates / deletedTemplates / templateKeys）、旧结构类型定义（structs）、批量字段规则（batchFieldRules） |
-| `storyeditor_document` | 自动保存的当前文档（meta + data），刷新/崩溃恢复 |
+| `storyeditor_document` | 自动保存的当前文档（meta + data + rawNumbers 数字字面量），刷新/崩溃恢复 |
 | `storyeditor_editor_meta` | 编辑器元数据（文件名等，独立于 JSON 数据） |
 | `storyeditor_chapter_cols` | 章节视图显示列配置（v2，按字段集签名分组） |
 
@@ -203,6 +208,13 @@ main.js → logic/ + stores/ + components    ← 直接 import，无中转
 - localStorage — 配置、模板、规则、文档、显示列持久化
 
 ## 改动记录
+
+### v0.20 — P0 修复：文件句柄 / 自动保存 / XSS / 无损数字
+
+- [x] **保存写错文件**：新建文档、降级导入、拖放导入、示例加载都会清除当前文件句柄，保存前必须重新关联文件；新增 `App.fileHandle.test.js` 回归测试
+- [x] **自动保存失效**：修正自动保存读取的版本号字段（Pinia store 暴露的是 `dataVersion` 而非 `_dataVersion`），刷新前立即写盘生效；避免重复注册 beforeunload 监听；新增 `logic-autoSave.test.js`
+- [x] **弹窗 XSS**：`useDialog` 移除 `bodyHTML` / `innerHTML`，提示、确认与模板弹窗全部改用 VNode 文本节点渲染，JSON 键名与路径不再拼进 HTML；新增 `xss.test.js`
+- [x] **超精度数字无损**：新增 `logic-lossless-json.js`，导入时记录超过 2^53 的整数与高精度小数的原始字面量，在树、表单、章节、源码、预览、保存、另存为、下载、纯净版导出与自动保存恢复全链路还原；编辑改动后按新值输出；新增无损解析与 store 测试
 
 ### v0.19 — 批量字段规则（预览 + 确认）
 
